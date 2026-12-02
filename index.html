@@ -3233,6 +3233,22 @@
       display: none !important;
     }
 
+    @keyframes tenderDateBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    .tender-date-blink {
+      color: #065f46;
+      font-weight: 700;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      animation: tenderDateBlink 1.4s ease-in-out infinite;
+      display: block;
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+
     #hero-scrutiny-content {
       display: flex;
       justify-content: space-between;
@@ -6255,155 +6271,200 @@
       <div id="view-oic-generate-loa" class="hidden px-6 py-5 flex-1" style="margin-top: 0; padding-top: 20px;">
         <div style="max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
 
-          <!-- SECTION 1: LOA Selection & Post-E-Bidding Land Premium Card -->
-          <div id="loa-selection-section"
-            style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.06);">
-            <div
-              style="background:linear-gradient(135deg,#3b5998 0%,#4267b2 100%);color:#ffffff;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-              <div>
-                <h2 style="margin:0;font-size:14.5px;font-weight:700;color:#ffffff;letter-spacing:0.01em;">
-                  LOA &amp; Post-E-Bidding Land Premium
-                </h2>
-                <div style="font-size:11.5px;color:#dbeafe;margin-top:2px;">
-                  Update Land Premium post e-bidding to preview
-                  &amp; generate LOA
-                </div>
-              </div>
-              <div style="display:flex;align-items:center;gap:10px;">
-                <!-- <span id="loa-status-badge"
-                  style="display:inline-block;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:11px;font-weight:700;padding:4px 10px;border-radius:9999px;">
-                  Ready for LOA
-                </span> -->
-                <button type="button" onclick="switchView('oic-it-park')"
-                  style="background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.35);border-radius:4px;padding:5px 12px;font-size:11.5px;font-weight:600;cursor:pointer;">
-                  &larr; Back to Dashboard
-                </button>
-              </div>
-            </div>
-
-            <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
-              <!-- LOA Generation Success Banner -->
-              <div id="loa-success-banner" class="hidden"
-                style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:5px;padding:10px 14px;font-size:12px;color:#065f46;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                <div id="loa-success-banner-text"></div>
-              </div>
-
-              <!-- Row 1: Cascading IT Park -> Plot No. -> Eligible Application -->
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
-                <div>
-                  <label for="loa-it-park-select"
-                    style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                    IT Park <span style="color:#dc2626;">*</span>
-                  </label>
-                  <select id="loa-it-park-select" onchange="handleLoaItParkChange(this.value)"
-                    style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;font-size:12.5px;color:#1e293b;background:#ffffff;outline:none;">
-                    <option value="">-- Select IT Park --</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label for="loa-plot-no-select"
-                    style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                    Plot No. <span style="color:#dc2626;">*</span>
-                  </label>
-                  <select id="loa-plot-no-select" onchange="handleLoaPlotNoChange(this.value)"
-                    style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;font-size:12.5px;color:#1e293b;background:#ffffff;outline:none;">
-                    <option value="">-- Select Plot No. --</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label for="loa-eligible-app-select"
-                    style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                    Select Eligible Application: <span style="color:#dc2626;">*</span>
-                  </label>
-                  <select id="loa-eligible-app-select" onchange="selectLoaApplication(this.value)"
-                    style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;font-size:12.5px;color:#1e293b;background:#ffffff;outline:none;">
-                    <option value="">-- Select Eligible Application --</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- Row 2: Old Land Premium Amount & Updated Land Premium (Post E-Bidding) -->
+          <!-- SCREEN 1: LOA Selection & Post-E-Bidding Land Premium Card -->
+          <div id="loa-step-1-form">
+            <div id="loa-selection-section"
+              style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.06);">
               <div
-                style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;">
+                style="background:linear-gradient(135deg,#3b5998 0%,#4267b2 100%);color:#ffffff;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
                 <div>
-                  <label for="loa-old-premium-input"
-                    style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                    Old Land Premium Amount
-                  </label>
-                  <input type="text" id="loa-old-premium-input" readonly value="Rs. 0"
-                    style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;font-size:12.5px;font-weight:700;font-family:monospace;color:#334155;background:#f1f5f9;outline:none;">
-                  <div style="font-size:11px;color:#64748b;margin-top:3px;">
-                    Base / pre-bidding land premium from selected application / plot record
+                  <h2 style="margin:0;font-size:14.5px;font-weight:700;color:#ffffff;letter-spacing:0.01em;">
+                    LOA &amp; Post-E-Bidding Land Premium
+                  </h2>
+                  <div style="font-size:11.5px;color:#dbeafe;margin-top:2px;">
+                    Update Land Premium post e-bidding to preview
+                    &amp; generate LOA
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <!-- <span id="loa-status-badge"
+                    style="display:inline-block;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:11px;font-weight:700;padding:4px 10px;border-radius:9999px;">
+                    Ready for LOA
+                  </span> -->
+                  <button type="button" onclick="switchView('oic-it-park')"
+                    style="background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.35);border-radius:4px;padding:5px 12px;font-size:11.5px;font-weight:600;cursor:pointer;">
+                    &larr; Back to Dashboard
+                  </button>
+                </div>
+              </div>
+
+              <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
+                <!-- LOA Generation Success Banner -->
+                <div id="loa-success-banner" class="hidden"
+                  style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:5px;padding:10px 14px;font-size:12px;color:#065f46;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                  <div id="loa-success-banner-text"></div>
+                </div>
+
+                <!-- Row 1: Cascading IT Park -> Plot No. -> Eligible Application -->
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
+                  <div>
+                    <label for="loa-it-park-select"
+                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                      IT Park <span style="color:#dc2626;">*</span>
+                    </label>
+                    <select id="loa-it-park-select" onchange="handleLoaItParkChange(this.value)"
+                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;font-size:12.5px;color:#1e293b;background:#ffffff;outline:none;">
+                      <option value="">-- Select IT Park --</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="loa-plot-no-select"
+                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                      Plot No. <span style="color:#dc2626;">*</span>
+                    </label>
+                    <select id="loa-plot-no-select" onchange="handleLoaPlotNoChange(this.value)"
+                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;font-size:12.5px;color:#1e293b;background:#ffffff;outline:none;">
+                      <option value="">-- Select Plot No. --</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="loa-eligible-app-select"
+                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                      Select Eligible Application: <span style="color:#dc2626;">*</span>
+                    </label>
+                    <select id="loa-eligible-app-select" onchange="selectLoaApplication(this.value)"
+                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;font-size:12.5px;color:#1e293b;background:#ffffff;outline:none;">
+                      <option value="">-- Select Eligible Application --</option>
+                    </select>
                   </div>
                 </div>
 
-                <div>
-                  <label for="loa-updated-premium-input"
-                    style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                    Updated Land Premium (Post E-Bidding, Rs.)
-                  </label>
-                  <input type="number" id="loa-updated-premium-input" min="0" step="0.01"
-                    placeholder="Enter updated land premium after e-bidding"
-                    oninput="handleLoaUpdatedPremiumInput(this.value)"
-                    style="width:100%;box-sizing:border-box;border:1px solid #93c5fd;border-radius:4px;padding:8px 10px;font-size:12.5px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                  <div id="loa-updated-premium-hint" style="font-size:11px;color:#1d4ed8;margin-top:3px;">
-                    Edit to reflect post-e-bidding land premium; leave blank to retain Old Land Premium Amount
-                  </div>
-                </div>
-
-                <!-- Live Recalculated Summary Box -->
+                <!-- Row 2: Old Land Premium Amount & Updated Land Premium (Post E-Bidding) -->
                 <div
-                  style="background:#f8fafc;border:1px solid #dbe1ea;border-radius:4px;padding:10px 12px;font-size:11.5px;color:#334155;display:flex;flex-direction:column;gap:4px;">
+                  style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;">
+                  <div>
+                    <label for="loa-old-premium-input"
+                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                      Old Land Premium Amount
+                    </label>
+                    <input type="text" id="loa-old-premium-input" readonly value="Rs. 0"
+                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;padding:8px 10px;font-size:12.5px;font-weight:700;font-family:monospace;color:#334155;background:#f1f5f9;outline:none;">
+                    <div style="font-size:11px;color:#64748b;margin-top:3px;">
+                      Base / pre-bidding land premium from selected application / plot record
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="loa-updated-premium-input"
+                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                      Updated Land Premium (Post E-Bidding, Rs.)
+                    </label>
+                    <input type="number" id="loa-updated-premium-input" min="0" step="0.01"
+                      placeholder="Enter updated land premium after e-bidding"
+                      oninput="handleLoaUpdatedPremiumInput(this.value)"
+                      style="width:100%;box-sizing:border-box;border:1px solid #93c5fd;border-radius:4px;padding:8px 10px;font-size:12.5px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
+                    <div id="loa-updated-premium-hint" style="font-size:11px;color:#1d4ed8;margin-top:3px;">
+                      Edit to reflect post-e-bidding land premium; leave blank to retain Old Land Premium Amount
+                    </div>
+                  </div>
+
+                  <!-- Live Recalculated Summary Box -->
                   <div
-                    style="font-weight:700;color:#3b5998;text-transform:uppercase;font-size:10.5px;letter-spacing:0.03em;">
-                    Recalculated Remaning Amount Payable Summary
+                    style="background:#f8fafc;border:1px solid #dbe1ea;border-radius:4px;padding:10px 12px;font-size:11.5px;color:#334155;display:flex;flex-direction:column;gap:4px;">
+                    <div
+                      style="font-weight:700;color:#3b5998;text-transform:uppercase;font-size:10.5px;letter-spacing:0.03em;">
+                      Recalculated Remaining Amount Payable Summary
+                    </div>
+                    <div style="display:flex;justify-content:space-between;gap:8px;">
+                      <span>Effective Land Premium:</span>
+                      <b id="loa-calc-effective-premium" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;gap:8px;">
+                      <span>Lease Rent (@2% + 18% GST):</span>
+                      <b id="loa-calc-lease-total" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;gap:8px;">
+                      <span>Development Charges:</span>
+                      <b id="loa-calc-dev-charges" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;gap:8px;color:#065f46;align-items:flex-start;">
+                      <span>
+                        Less: 25% Advance Paid (on Old Land Premium)
+                        <span style="display:block;font-size:10px;color:#047857;font-weight:500;">(Non-refundable Application Fee excluded)</span>
+                      </span>
+                      <b id="loa-calc-advance-paid" style="font-family:monospace;color:#059669;white-space:nowrap;">- Rs. 0.00</b>
+                    </div>
+                    <div
+                      style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #cbd5e1;padding-top:5px;margin-top:2px;">
+                      <span style="font-weight:700;color:#1e3a8a;">Total Remaining Payable Amount:</span>
+                      <b id="loa-calc-grand-total" style="font-family:monospace;color:#1e3a8a;">Rs. 0.00</b>
+                    </div>
                   </div>
-                  <div style="display:flex;justify-content:space-between;gap:8px;">
-                    <span>Effective Land Premium:</span>
-                    <b id="loa-calc-effective-premium" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
+                </div>
+
+                <!-- Step 1 Validation / Sync Notice & Save & Preview Action Footer -->
+                <div
+                  style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid #e2e8f0;margin-top:2px;">
+                  <div style="flex:1;min-width:240px;">
+                    <div id="loa-selection-error-msg" class="hidden"
+                      style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:4px;padding:7px 11px;font-size:12px;font-weight:600;">
+                    </div>
+                    <div id="loa-preview-dirty-notice" class="hidden"
+                      style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:4px;padding:7px 11px;font-size:12px;font-weight:600;">
+                      Selection or Land Premium modified. Click <b>Save &amp; Preview</b> to view the updated LOA template.
+                    </div>
                   </div>
-                  <div style="display:flex;justify-content:space-between;gap:8px;">
-                    <span>Lease Rent (@2% + 18% GST):</span>
-                    <b id="loa-calc-lease-total" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
-                  </div>
-                  <div style="display:flex;justify-content:space-between;gap:8px;">
-                    <span>Development Charges:</span>
-                    <b id="loa-calc-dev-charges" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
-                  </div>
-                  <div
-                    style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #cbd5e1;padding-top:4px;margin-top:2px;">
-                    <span style="font-weight:700;color:#1e3a8a;">Total Remaning Payable amount</span>
-                    <b id="loa-calc-grand-total" style="font-family:monospace;color:#1e3a8a;">Rs. 0.00</b>
+                  <div style="display:flex;align-items:center;gap:10px;margin-left:auto;">
+                    <button type="button" id="btn-save-preview-loa" onclick="saveAndPreviewLoa()"
+                      style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:9px 24px;border-radius:4px;border:0;box-shadow:0 2px 6px rgba(59,89,152,0.28);cursor:pointer;">
+                      Save &amp; Preview
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- SECTION 2: Official Letter of Allotment (LOA) Preview & Action -->
-          <div id="loa-letter-section"
-            style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.06);">
-            <div
-              style="background:#3b5998;color:#ffffff;padding:10px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-              <span style="font-size:13.5px;font-weight:700;color:#ffffff;">
-                Letter of Allotment (LOA)
-              </span>
-            </div>
+          <!-- SCREEN 2: Official Letter of Allotment (LOA) Preview & Action (Opens as dedicated next screen on Save & Preview) -->
+          <div id="loa-step-2-preview" class="hidden">
+            <div id="loa-letter-section" class="hidden"
+              style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.06);">
+              <div
+                style="background:#3b5998;color:#ffffff;padding:10px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                <span style="font-size:13.5px;font-weight:700;color:#ffffff;">
+                  Letter of Allotment (LOA)
+                </span>
+                <button type="button" id="btn-back-to-edit-loa-top" onclick="backToLoaEditScreen()"
+                  style="background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.35);border-radius:4px;padding:5px 12px;font-size:11.5px;font-weight:600;cursor:pointer;">
+                  &larr; Back to Edit
+                </button>
+              </div>
 
-            <!-- Official White LOA Letter Sheet -->
-            <div id="loa-letter-sheet" style="background:#ffffff;padding:34px 44px;color:#1e293b;">
-              <!-- Populated dynamically by renderLoaLetterSheet() -->
-            </div>
+              <!-- LOA Generation Success Banner on Screen 2 -->
+              <div id="loa-step2-success-banner" class="hidden"
+                style="margin:14px 20px 0;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:5px;padding:10px 14px;font-size:12px;color:#065f46;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div id="loa-step2-success-banner-text"></div>
+              </div>
 
-            <!-- Bottom Centered Generate LOA Button -->
-            <div
-              style="display:flex;justify-content:center;align-items:center;gap:12px;padding:14px 20px 20px;border-top:1px solid #e2e8f0;background:#f8fafc;">
-              <button type="button" id="btn-generate-loa-submit" onclick="executeGenerateLoaAction()"
-                style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:9px 26px;border-radius:4px;border:0;box-shadow:0 2px 6px rgba(59,89,152,0.28);cursor:pointer;">
-                Generate LOA
-              </button>
+              <!-- Official White LOA Letter Sheet -->
+              <div id="loa-letter-sheet" style="background:#ffffff;padding:34px 44px;color:#1e293b;">
+                <!-- Populated dynamically by renderLoaLetterSheet() -->
+              </div>
+
+              <!-- Bottom Action Bar: Back to Edit & Generate LOA -->
+              <div
+                style="display:flex;justify-content:center;align-items:center;gap:12px;padding:14px 20px 20px;border-top:1px solid #e2e8f0;background:#f8fafc;flex-wrap:wrap;">
+                <button type="button" id="btn-back-to-edit-loa" onclick="backToLoaEditScreen()"
+                  style="background:#ffffff;color:#334155;font-size:13px;font-weight:700;padding:9px 20px;border-radius:4px;border:1px solid #cbd5e1;cursor:pointer;">
+                  &larr; Back to Edit
+                </button>
+                <button type="button" id="btn-generate-loa-submit" onclick="executeGenerateLoaAction()"
+                  style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:9px 26px;border-radius:4px;border:0;box-shadow:0 2px 6px rgba(59,89,152,0.28);cursor:pointer;">
+                  Generate LOA
+                </button>
+              </div>
             </div>
           </div>
 
@@ -9894,11 +9955,20 @@
       }
 
       tbody.innerHTML = filtered.map((app, idx) => {
+        const isTenderSubmitted = app.status === 'Submitted on Tender';
         const badgeCls = app.stage === 'queried'
           ? 'bg-red-100 text-red-800'
           : app.stage === 'initial_scrutiny'
             ? 'bg-amber-100 text-amber-900'
             : 'bg-emerald-100 text-emerald-800';
+        const statusCellHtml = isTenderSubmitted
+          ? `<span class="investor-status-badge inline-block bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-2.5 py-0.5 rounded text-[11px]">
+               Submitted on Tender
+             </span>
+             <span class="tender-date-blink">
+               Start: ${escapePlotHtml(app.tenderStartDate || '-')} | End: ${escapePlotHtml(app.tenderEndDate || '-')}
+             </span>`
+          : `<span class="investor-status-badge ${badgeCls} font-bold px-2 py-0.5 rounded text-[11px]">${escapePlotHtml(app.status)}</span>`;
         const actionBtn = app.stage === 'queried'
           ? `<button type="button" onclick="respondToQueryFromInvestor('${escapePlotHtml(app.appNo)}')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-2.5 py-1 rounded shadow cursor-pointer transition">Respond Query</button>`
           : `<button type="button" onclick="viewApplicationDocket('${escapePlotHtml(app.appNo)}')" class="bg-[#4267b2] hover:bg-[#3557a0] text-white font-bold text-xs px-2.5 py-1 rounded shadow cursor-pointer transition">View Docket</button>`;
@@ -9915,7 +9985,7 @@
             <td style="font-family:monospace">${escapePlotHtml(app.createdDate || app.appDate)}</td>
             <td style="font-family:monospace;font-weight:700;color:var(--brand)">${escapePlotHtml(app.appNo)}</td>
             <td style="font-family:monospace">${escapePlotHtml(app.submissionDate || app.pendingSince)}</td>
-            <td><span class="investor-status-badge ${badgeCls} font-bold px-2 py-0.5 rounded text-[11px]">${escapePlotHtml(app.status)}</span></td>
+            <td>${statusCellHtml}</td>
             <td>${actionBtn}</td>
           </tr>
         `;
@@ -9959,7 +10029,7 @@
     // MODULE: OIC IT PARK SCRUTINY & ACTION ENGINE
     // =========================================================================
     function isOicPendingScrutiny(app) {
-      return app.stage === 'initial_scrutiny' || app.stage === 'post_approval' || app.stage === 'lease_deed';
+      return app.stage === 'initial_scrutiny' || app.stage === 'post_approval' || app.stage === 'lease_deed' || app.stage === 'mp_tender_bidding';
     }
 
     function isOicVerifiedItem(app) {
@@ -9981,7 +10051,7 @@
     }
 
     function isOicPostApprovalOrRegistry(app) {
-      return app.stage === 'post_approval' || app.stage === 'lease_deed' || (app.status || '').toLowerCase().includes('loa') || (app.status || '').toLowerCase().includes('e-bidding');
+      return app.stage === 'post_approval' || app.stage === 'lease_deed' || app.stage === 'mp_tender_bidding' || (app.status || '').toLowerCase().includes('loa') || (app.status || '').toLowerCase().includes('e-bidding') || (app.status || '').toLowerCase().includes('tender');
     }
 
     function updateOicProcessStats() {
@@ -10076,6 +10146,18 @@
 
     function getOicStatusBadgeHtml(app) {
       const st = app.status || '';
+      if (st === 'Submitted on Tender') {
+        const startTxt = app.tenderStartDate ? escapePlotHtml(app.tenderStartDate) : '-';
+        const endTxt = app.tenderEndDate ? escapePlotHtml(app.tenderEndDate) : '-';
+        return `
+          <span class="inline-block bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-2.5 py-0.5 rounded text-[11px] whitespace-nowrap">
+            Submitted on Tender
+          </span>
+          <span class="tender-date-blink">
+            Start: ${startTxt} | End: ${endTxt}
+          </span>
+        `;
+      }
       if (st.includes('Pending OIC')) {
         return `<span class="inline-block bg-amber-100 text-amber-900 border border-amber-200 font-bold px-2 py-0.5 rounded text-[11px] whitespace-nowrap">${escapePlotHtml(st)}</span>`;
       }
@@ -10122,7 +10204,7 @@
       } else if (selectVal === 'Verified / Forwarded') {
         rows = rows.filter(a => isOicVerifiedItem(a));
       } else if (selectVal === 'Approved - Pending LOA') {
-        rows = rows.filter(a => a.stage === 'post_approval' || (a.status || '').includes('LOA') || (a.status || '').includes('E-Bidding'));
+        rows = rows.filter(a => a.stage === 'post_approval' || a.stage === 'mp_tender_bidding' || (a.status || '').includes('LOA') || (a.status || '').includes('E-Bidding') || (a.status || '').includes('Tender'));
       } else if (selectVal === 'Lease Deed Verification') {
         rows = rows.filter(a => a.stage === 'lease_deed' || (a.status || '').includes('Lease Deed'));
       }
@@ -12247,49 +12329,148 @@
       return plots.find(p => p.plotNo === plotNo) || null;
     }
 
-    function initGenerateLoaView(preselectAppNo) {
-      const parkEl = document.getElementById('loa-it-park-select');
-      const bannerEl = document.getElementById('loa-success-banner');
-      if (bannerEl) bannerEl.classList.add('hidden');
+    window.isLoaPreviewSaved = false;
+    window._initializingLoaView = false;
 
-      const apps = getEligibleLoaApplications();
-      let targetAppNo = preselectAppNo || window.currentLoaAppNo || '';
-      if (!targetAppNo) {
-        try {
-          const storedLoa = localStorage.getItem(STORAGE_KEYS.LOA_APP);
-          if (storedLoa && apps.some(a => a.appNo === storedLoa)) targetAppNo = storedLoa;
-        } catch (e) { }
+    function roundHalfUp2(val) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return 0;
+      return (n >= 0 ? Math.floor(n * 100 + 0.5 + 1e-9) : -Math.floor(-n * 100 + 0.5 + 1e-9)) / 100;
+    }
+
+    function setLoaLetterPreviewVisible(isVisible) {
+      const step1 = document.getElementById('loa-step-1-form');
+      const step2 = document.getElementById('loa-step-2-preview');
+      const letterSec = document.getElementById('loa-letter-section');
+      const showStep2 = Boolean(isVisible);
+      if (step1) step1.classList.toggle('hidden', showStep2);
+      if (step2) step2.classList.toggle('hidden', !showStep2);
+      if (letterSec) letterSec.classList.toggle('hidden', !showStep2);
+      window.isLoaPreviewSaved = showStep2;
+    }
+
+    function backToLoaEditScreen() {
+      setLoaLetterPreviewVisible(false);
+      setLoaDirtyNotice(false);
+      clearLoaSelectionValidation();
+      const banner2 = document.getElementById('loa-step2-success-banner');
+      if (banner2) banner2.classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setLoaDirtyNotice(showDirty) {
+      const noticeEl = document.getElementById('loa-preview-dirty-notice');
+      if (noticeEl) {
+        noticeEl.classList.toggle('hidden', !showDirty);
       }
-      if (!targetAppNo && apps.length > 0) {
-        targetAppNo = apps[0].appNo;
+    }
+
+    function clearLoaSelectionValidation() {
+      const defaultBorders = {
+        'loa-it-park-select': '#cbd5e1',
+        'loa-plot-no-select': '#cbd5e1',
+        'loa-eligible-app-select': '#cbd5e1',
+        'loa-updated-premium-input': '#93c5fd'
+      };
+      Object.entries(defaultBorders).forEach(([id, borderCol]) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.style.borderColor = borderCol;
+          el.style.boxShadow = '';
+        }
+      });
+      const errEl = document.getElementById('loa-selection-error-msg');
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
       }
+    }
 
-      const targetApp = apps.find(a => a.appNo === targetAppNo) || null;
-      const parks = getLoaParkOptionsList();
-      const resolvedPark = (targetApp && targetApp.itPark) || window.currentLoaItPark || parks[0] || '';
-      const resolvedPlot = (targetApp && (targetApp.plotNo || targetApp.plotKey)) || window.currentLoaPlotNo || '';
-
-      window.currentLoaItPark = resolvedPark;
-      window.currentLoaPlotNo = resolvedPlot;
-      window.currentLoaAppNo = targetApp ? targetApp.appNo : (window.currentLoaAppNo || null);
-
-      if (parkEl) {
-        parkEl.innerHTML = `<option value="">-- Select IT Park --</option>` + parks.map(p =>
-          `<option value="${escapePlotHtml(p)}">${escapePlotHtml(p)}</option>`
-        ).join('');
-        parkEl.value = resolvedPark;
+    function markLoaFieldInvalid(el, message) {
+      if (el) {
+        el.style.borderColor = '#dc2626';
+        el.style.boxShadow = '0 0 0 2px rgba(220, 38, 38, 0.15)';
+        if (typeof el.focus === 'function') el.focus();
       }
+      const errEl = document.getElementById('loa-selection-error-msg');
+      if (errEl) {
+        errEl.textContent = message;
+        errEl.classList.remove('hidden');
+      }
+    }
 
-      populateLoaPlotDropdown(resolvedPark, resolvedPlot, window.currentLoaAppNo || '');
+    function markLoaInputsModifiedAfterPreview() {
+      clearLoaSelectionValidation();
+      if (window.isLoaPreviewSaved) {
+        setLoaLetterPreviewVisible(false);
+        setLoaDirtyNotice(true);
+      }
+    }
+
+    function initGenerateLoaView(preselectAppNo, options) {
+      const keepPreview = Boolean(options && options.keepPreviewVisible);
+      window._initializingLoaView = true;
+      try {
+        clearLoaSelectionValidation();
+        setLoaDirtyNotice(false);
+
+        const parkEl = document.getElementById('loa-it-park-select');
+        const bannerEl = document.getElementById('loa-success-banner');
+        if (bannerEl) bannerEl.classList.add('hidden');
+        const banner2El = document.getElementById('loa-step2-success-banner');
+        if (banner2El) banner2El.classList.add('hidden');
+
+        const apps = getEligibleLoaApplications();
+        let targetAppNo = preselectAppNo || window.currentLoaAppNo || '';
+        if (!targetAppNo) {
+          try {
+            const storedLoa = localStorage.getItem(STORAGE_KEYS.LOA_APP);
+            if (storedLoa && apps.some(a => a.appNo === storedLoa)) targetAppNo = storedLoa;
+          } catch (e) { }
+        }
+        if (!targetAppNo && apps.length > 0) {
+          targetAppNo = apps[0].appNo;
+        }
+
+        const targetApp = apps.find(a => a.appNo === targetAppNo) || null;
+        const parks = getLoaParkOptionsList();
+        const resolvedPark = (targetApp && targetApp.itPark) || window.currentLoaItPark || parks[0] || '';
+        const resolvedPlot = (targetApp && (targetApp.plotNo || targetApp.plotKey)) || window.currentLoaPlotNo || '';
+
+        window.currentLoaItPark = resolvedPark;
+        window.currentLoaPlotNo = resolvedPlot;
+        window.currentLoaAppNo = targetApp ? targetApp.appNo : (window.currentLoaAppNo || null);
+
+        if (parkEl) {
+          parkEl.innerHTML = `<option value="">-- Select IT Park --</option>` + parks.map(p =>
+            `<option value="${escapePlotHtml(p)}">${escapePlotHtml(p)}</option>`
+          ).join('');
+          parkEl.value = resolvedPark;
+        }
+
+        populateLoaPlotDropdown(resolvedPark, resolvedPlot, window.currentLoaAppNo || '');
+        setLoaLetterPreviewVisible(keepPreview);
+      } finally {
+        window._initializingLoaView = false;
+      }
     }
 
     function handleLoaItParkChange(parkName) {
+      if (!window._initializingLoaView) {
+        markLoaInputsModifiedAfterPreview();
+      }
       window.currentLoaItPark = parkName || '';
       window.currentLoaPlotNo = '';
       window.currentLoaAppNo = null;
       const bannerEl = document.getElementById('loa-success-banner');
       if (bannerEl) bannerEl.classList.add('hidden');
-      populateLoaPlotDropdown(window.currentLoaItPark, '', '');
+      const wasInitializing = window._initializingLoaView;
+      window._initializingLoaView = true;
+      try {
+        populateLoaPlotDropdown(window.currentLoaItPark, '', '');
+      } finally {
+        window._initializingLoaView = wasInitializing;
+      }
     }
 
     function populateLoaPlotDropdown(parkName, preselectPlotNo, preselectAppNo) {
@@ -12318,11 +12499,20 @@
     }
 
     function handleLoaPlotNoChange(plotNo) {
+      if (!window._initializingLoaView) {
+        markLoaInputsModifiedAfterPreview();
+      }
       window.currentLoaPlotNo = plotNo || '';
       window.currentLoaAppNo = null;
       const bannerEl = document.getElementById('loa-success-banner');
       if (bannerEl) bannerEl.classList.add('hidden');
-      populateLoaEligibleAppsDropdown(window.currentLoaItPark, window.currentLoaPlotNo, '');
+      const wasInitializing = window._initializingLoaView;
+      window._initializingLoaView = true;
+      try {
+        populateLoaEligibleAppsDropdown(window.currentLoaItPark, window.currentLoaPlotNo, '');
+      } finally {
+        window._initializingLoaView = wasInitializing;
+      }
     }
 
     function populateLoaEligibleAppsDropdown(parkName, plotNo, preselectAppNo) {
@@ -12372,13 +12562,15 @@
         }
       }
 
-      const leaseRentBase = +(effectivePremium * 0.02).toFixed(2);
-      const leaseRentGst = +(leaseRentBase * 0.18).toFixed(2);
-      const leaseRentTotal = +(leaseRentBase + leaseRentGst).toFixed(2);
+      const leaseRentBase = roundHalfUp2(effectivePremium * 0.02);
+      const leaseRentGst = roundHalfUp2(leaseRentBase * 0.18);
+      const leaseRentTotal = roundHalfUp2(leaseRentBase + leaseRentGst);
       const devCharges = app
         ? parseLoaCurrency(app.devCharges)
         : parseLoaCurrency(plotRec?.devCharges);
-      const grandTotal = +(effectivePremium + leaseRentTotal + devCharges).toFixed(2);
+      const grossTotal = roundHalfUp2(effectivePremium + leaseRentTotal + devCharges);
+      const advancePaid = roundHalfUp2(oldPremium * 0.25);
+      const netRemainingPayable = roundHalfUp2(grossTotal - advancePaid);
 
       return {
         oldPremium,
@@ -12388,7 +12580,10 @@
         leaseRentGst,
         leaseRentTotal,
         devCharges,
-        grandTotal
+        grossTotal,
+        advancePaid,
+        netRemainingPayable,
+        grandTotal: netRemainingPayable
       };
     }
 
@@ -12400,10 +12595,25 @@
       setTxt('loa-calc-effective-premium', `Rs. ${formatLoaAmountPlain(fin.effectivePremium)}`);
       setTxt('loa-calc-lease-total', `Rs. ${formatLoaAmountPlain(fin.leaseRentTotal)}`);
       setTxt('loa-calc-dev-charges', `Rs. ${formatLoaAmountPlain(fin.devCharges)}`);
-      setTxt('loa-calc-grand-total', `Rs. ${formatLoaAmountPlain(fin.grandTotal)}`);
+      setTxt('loa-calc-advance-paid', `- Rs. ${formatLoaAmountPlain(fin.advancePaid)}`);
+      setTxt('loa-calc-grand-total', `Rs. ${formatLoaAmountPlain(fin.netRemainingPayable)}`);
+    }
+
+    function recalculateLoaSummary(updatedInputRaw) {
+      const appNo = document.getElementById('loa-eligible-app-select')?.value || window.currentLoaAppNo;
+      const app = appNo ? ((window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo] || null) : null;
+      const plotRec = findSelectedLoaPlotRecord(app?.itPark || window.currentLoaItPark, app?.plotNo || window.currentLoaPlotNo);
+      const fin = computeLoaFinancialBreakdown(app, plotRec, updatedInputRaw);
+      syncLoaSummaryDisplay(fin);
+      return fin;
     }
 
     function selectLoaApplication(appNo) {
+      if (!window._initializingLoaView) {
+        markLoaInputsModifiedAfterPreview();
+        const bannerEl = document.getElementById('loa-success-banner');
+        if (bannerEl) bannerEl.classList.add('hidden');
+      }
       window.currentLoaAppNo = appNo || null;
       try {
         if (typeof STORAGE_KEYS !== 'undefined') {
@@ -12466,12 +12676,97 @@
     }
 
     function handleLoaUpdatedPremiumInput(val) {
+      if (!window._initializingLoaView) {
+        markLoaInputsModifiedAfterPreview();
+      }
       const appNo = document.getElementById('loa-eligible-app-select')?.value || window.currentLoaAppNo;
       const app = appNo ? ((window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo] || null) : null;
       const plotRec = findSelectedLoaPlotRecord(app?.itPark || window.currentLoaItPark, app?.plotNo || window.currentLoaPlotNo);
       const fin = computeLoaFinancialBreakdown(app, plotRec, val);
       syncLoaSummaryDisplay(fin);
       renderLoaLetterSheet(app, plotRec, fin);
+    }
+
+    function saveAndPreviewLoa() {
+      clearLoaSelectionValidation();
+
+      const parkEl = document.getElementById('loa-it-park-select');
+      const plotEl = document.getElementById('loa-plot-no-select');
+      const appEl = document.getElementById('loa-eligible-app-select');
+      const updEl = document.getElementById('loa-updated-premium-input');
+
+      const itPark = (parkEl?.value || '').trim();
+      const plotNo = (plotEl?.value || '').trim();
+      const appNo = (appEl?.value || '').trim();
+      const updRaw = (updEl?.value || '').trim();
+
+      if (!itPark) {
+        const msg = 'Please select an IT Park.';
+        markLoaFieldInvalid(parkEl, msg);
+        setLoaLetterPreviewVisible(false);
+        showGlobalToast(msg, 'error');
+        return;
+      }
+
+      if (!plotNo) {
+        const msg = 'Please select a Plot No.';
+        markLoaFieldInvalid(plotEl, msg);
+        setLoaLetterPreviewVisible(false);
+        showGlobalToast(msg, 'error');
+        return;
+      }
+
+      const app = appNo ? ((window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo] || null) : null;
+      if (!appNo || !app) {
+        const msg = 'Please select an Eligible Application.';
+        markLoaFieldInvalid(appEl, msg);
+        setLoaLetterPreviewVisible(false);
+        showGlobalToast(msg, 'error');
+        return;
+      }
+
+      const hasInvalidNumber = Boolean(updEl?.validity?.badInput) ||
+        (updRaw !== '' && (!Number.isFinite(Number(updRaw)) || Number(updRaw) < 0));
+      if (hasInvalidNumber) {
+        const msg = 'Please enter a valid non-negative Updated Land Premium amount (>= 0).';
+        markLoaFieldInvalid(updEl, msg);
+        setLoaLetterPreviewVisible(false);
+        showGlobalToast(msg, 'error');
+        return;
+      }
+
+      const plotRec = findSelectedLoaPlotRecord(itPark, plotNo);
+      const fin = computeLoaFinancialBreakdown(app, plotRec, updRaw);
+
+      app.oldLandPremium = fin.oldPremium;
+      app.updatedLandPremium = fin.effectivePremium;
+      app.advancePaidAtEoi = fin.advancePaid;
+      app.grossLoaAmount = fin.grossTotal;
+      app.remainingPayableAmount = fin.netRemainingPayable;
+      app.landPremium = `₹ ${formatLoaAmountPlain(fin.effectivePremium)}`;
+      app.leaseRent = `₹ ${formatLoaAmountPlain(fin.leaseRentTotal)}`;
+      app.devCharges = `₹ ${formatLoaAmountPlain(fin.devCharges)}`;
+      app.totalLandAmount = `₹ ${formatLoaAmountPlain(fin.netRemainingPayable)}`;
+
+      window.currentLoaItPark = app.itPark || itPark;
+      window.currentLoaPlotNo = app.plotNo || plotNo;
+      window.currentLoaAppNo = app.appNo;
+      window.submittedApplicationsMap[app.appNo] = app;
+      savePersistedApplications();
+
+      if (updEl && updRaw === '') {
+        updEl.value = String(fin.effectivePremium);
+      }
+
+      syncLoaSummaryDisplay(fin);
+      renderLoaLetterSheet(app, plotRec, fin);
+      setLoaDirtyNotice(false);
+      const banner2 = document.getElementById('loa-step2-success-banner');
+      if (banner2) banner2.classList.add('hidden');
+      setLoaLetterPreviewVisible(true);
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showGlobalToast('Post-e-bidding Land Premium saved. Previewing official LOA template.', 'success');
     }
 
     function formatLoaDisplayDate(dateStr) {
@@ -12625,10 +12920,31 @@
               </td>
             </tr>
             <tr style="background:#f8fafc;">
-              <td style="border:1px solid #475569;padding:9px 10px;text-align:center;font-weight:800;">d</td>
-              <td style="border:1px solid #475569;padding:9px 12px;font-weight:800;color:#0f172a;">Total</td>
+              <td style="border:1px solid #475569;padding:8px 10px;text-align:center;font-weight:700;">d</td>
+              <td style="border:1px solid #475569;padding:8px 12px;font-weight:700;color:#0f172a;">
+                Gross Total (a + b + c)
+              </td>
+              <td style="border:1px solid #475569;padding:8px 12px;text-align:right;font-family:monospace;font-weight:700;color:#0f172a;">
+                ${escapePlotHtml(formatLoaAmountPlain(fin.grossTotal))}
+              </td>
+            </tr>
+            <tr style="background:#ecfdf5;">
+              <td style="border:1px solid #475569;padding:8px 10px;text-align:center;font-weight:700;color:#065f46;">e</td>
+              <td style="border:1px solid #475569;padding:8px 12px;color:#065f46;">
+                <div style="font-weight:700;">Less: 25% Advance Land Premium Paid at EOI Submission</div>
+                <div style="font-size:11px;color:#047857;margin-top:2px;">
+                  25% of Old Land Premium (Rs. ${escapePlotHtml(formatLoaAmountPlain(fin.oldPremium))}); non-refundable Application Fee excluded
+                </div>
+              </td>
+              <td style="border:1px solid #475569;padding:8px 12px;text-align:right;font-family:monospace;font-weight:700;color:#059669;">
+                - ${escapePlotHtml(formatLoaAmountPlain(fin.advancePaid))}
+              </td>
+            </tr>
+            <tr style="background:#eff6ff;">
+              <td style="border:1px solid #475569;padding:9px 10px;text-align:center;font-weight:800;color:#1e3a8a;">f</td>
+              <td style="border:1px solid #475569;padding:9px 12px;font-weight:800;color:#1e3a8a;">Total Remaining Payable Amount</td>
               <td style="border:1px solid #475569;padding:9px 12px;text-align:right;font-family:monospace;font-weight:800;color:#1e3a8a;font-size:13px;">
-                ${escapePlotHtml(formatLoaAmountPlain(fin.grandTotal))}
+                ${escapePlotHtml(formatLoaAmountPlain(fin.netRemainingPayable))}
               </td>
             </tr>
           </tbody>
@@ -12705,9 +13021,13 @@
 
       app.oldLandPremium = fin.oldPremium;
       app.updatedLandPremium = fin.effectivePremium;
+      app.advancePaidAtEoi = fin.advancePaid;
+      app.grossLoaAmount = fin.grossTotal;
+      app.remainingPayableAmount = fin.netRemainingPayable;
       app.landPremium = `₹ ${formatLoaAmountPlain(fin.effectivePremium)}`;
       app.leaseRent = `₹ ${formatLoaAmountPlain(fin.leaseRentTotal)}`;
-      app.totalLandAmount = `₹ ${formatLoaAmountPlain(fin.grandTotal)}`;
+      app.devCharges = `₹ ${formatLoaAmountPlain(fin.devCharges)}`;
+      app.totalLandAmount = `₹ ${formatLoaAmountPlain(fin.netRemainingPayable)}`;
       app.loaRefNo = loaRef;
       app.loaGeneratedAt = ts;
       app.oicVerifiedAt = app.oicVerifiedAt || ts;
@@ -12722,7 +13042,7 @@
         actor: 'OIC IT Park',
         timestamp: ts,
         status: `LOA Generated (${loaRef})`,
-        remark: `Official LOA (${loaRef}) generated for ${app.orgName} (${app.plotNo}, ${app.itPark}). Old Premium: Rs. ${formatLoaAmountPlain(fin.oldPremium)}, Post E-Bidding Updated Land Premium: Rs. ${formatLoaAmountPlain(fin.effectivePremium)}, Total LOA Payable: Rs. ${formatLoaAmountPlain(fin.grandTotal)}.`
+        remark: `Official LOA (${loaRef}) generated for ${app.orgName} (${app.plotNo}, ${app.itPark}). Old Premium: Rs. ${formatLoaAmountPlain(fin.oldPremium)}, Post E-Bidding Updated Land Premium: Rs. ${formatLoaAmountPlain(fin.effectivePremium)}, Less 25% Advance Paid: Rs. ${formatLoaAmountPlain(fin.advancePaid)}, Total Remaining Payable: Rs. ${formatLoaAmountPlain(fin.netRemainingPayable)}.`
       });
 
       window.currentLoaItPark = app.itPark || itPark;
@@ -12737,12 +13057,19 @@
       if (typeof renderSubsidyDashboard === 'function') renderSubsidyDashboard();
       if (typeof renderAuthorityWorkbench === 'function' && window.currentOfficerRole) renderAuthorityWorkbench(window.currentOfficerRole);
 
-      initGenerateLoaView(app.appNo);
+      initGenerateLoaView(app.appNo, { keepPreviewVisible: true });
+      const bannerMsg = `<strong>LOA Generated:</strong> ${escapePlotHtml(loaRef)} for <b>${escapePlotHtml(app.orgName)}</b> (${escapePlotHtml(app.appNo)}) &bull; Updated Land Premium: <span class="font-mono font-bold">Rs. ${escapePlotHtml(formatLoaAmountPlain(fin.effectivePremium))}</span> &bull; Less 25% Advance: <span class="font-mono font-bold">- Rs. ${escapePlotHtml(formatLoaAmountPlain(fin.advancePaid))}</span> &bull; Remaining Payable: <span class="font-mono font-bold">Rs. ${escapePlotHtml(formatLoaAmountPlain(fin.netRemainingPayable))}</span>`;
       const bannerEl = document.getElementById('loa-success-banner');
       const bannerTxt = document.getElementById('loa-success-banner-text');
       if (bannerEl && bannerTxt) {
-        bannerTxt.innerHTML = `<strong>LOA Generated:</strong> ${escapePlotHtml(loaRef)} for <b>${escapePlotHtml(app.orgName)}</b> (${escapePlotHtml(app.appNo)}) &bull; Updated Land Premium: <span class="font-mono font-bold">Rs. ${escapePlotHtml(formatLoaAmountPlain(fin.effectivePremium))}</span> &bull; Total Payable: <span class="font-mono font-bold">Rs. ${escapePlotHtml(formatLoaAmountPlain(fin.grandTotal))}</span>`;
+        bannerTxt.innerHTML = bannerMsg;
         bannerEl.classList.remove('hidden');
+      }
+      const banner2El = document.getElementById('loa-step2-success-banner');
+      const banner2Txt = document.getElementById('loa-step2-success-banner-text');
+      if (banner2El && banner2Txt) {
+        banner2Txt.innerHTML = bannerMsg;
+        banner2El.classList.remove('hidden');
       }
       showGlobalToast(`Official LOA (${loaRef}) generated & persisted for ${app.appNo}.`, 'success');
     }
@@ -12790,6 +13117,17 @@
       const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
       if (m) return `${m[3]}-${m[2]}-${m[1]}`;
       return '';
+    }
+
+    function formatTenderDateDDMMYYYY(isoDate) {
+      if (!isoDate) return '';
+      const clean = String(isoDate).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(clean)) {
+        const [y, m, d] = clean.slice(0, 10).split('-');
+        return `${d}/${m}/${y}`;
+      }
+      const m = clean.match(/^(\d{2}\/\d{2}\/\d{4})/);
+      return m ? m[1] : clean;
     }
 
     function toDisplayDateFromIso(isoDate, timeSuffix) {
@@ -13034,18 +13372,96 @@
         window.plotMasterDB = oicPlotInventory;
       }
 
+      const tenderStartDate = formatTenderDateDDMMYYYY(startIso);
+      const tenderEndDate = formatTenderDateDDMMYYYY(endIso);
+
+      // Update matching eligible/approved EOI application record(s) for the selected IT Park & Plot No.
+      const normKey = v => String(v || '').trim().toLowerCase();
+      const targetParkNorm = normKey(parkName);
+      const targetPlotNorm = normKey(plotNo);
+      const isMatchingEligibleEoiApp = app => {
+        if (!app) return false;
+        const appPark = normKey(app.itPark);
+        const appPlotNo = normKey(app.plotNo);
+        const appPlotKey = normKey(app.plotKey);
+        if (appPark !== targetParkNorm || (appPlotNo !== targetPlotNorm && appPlotKey !== targetPlotNorm)) {
+          return false;
+        }
+        const appType = String(app.applicationType || '').toLowerCase();
+        if (appType.includes('mega')) return false;
+        const st = String(app.status || '').toLowerCase();
+        if (app.loaGeneratedAt || st.includes('loa generated') || app.stage === 'lease_deed' || st.includes('lease deed')) {
+          return false;
+        }
+        if (app.stage === 'queried' || st.includes('queried')) {
+          return false;
+        }
+        return true;
+      };
+
+      let updatedAppCount = 0;
+      const updatedAppNos = new Set();
+      const applyTenderStateToApp = app => {
+        app.status = 'Submitted on Tender';
+        app.stage = 'mp_tender_bidding';
+        app.tenderStartDate = tenderStartDate;
+        app.tenderEndDate = tenderEndDate;
+        app.applicationAt = 'OIC IT Park';
+        app.pendingSince = ts;
+        app.history = app.history || [];
+        app.history.push({
+          actor: 'OIC IT Park',
+          timestamp: ts,
+          status: 'Submitted on Tender',
+          remark: `Plot ${plotNo} (${parkName}) submitted on MP Tender for E-Bidding. Bidding window: ${tenderStartDate} to ${tenderEndDate}.`
+        });
+        if (app.appNo) {
+          window.submittedApplicationsMap[app.appNo] = app;
+          updatedAppNos.add(app.appNo);
+        }
+        updatedAppCount += 1;
+      };
+
+      (window.oicLandApplications || []).forEach(app => {
+        if (isMatchingEligibleEoiApp(app)) {
+          applyTenderStateToApp(app);
+        }
+      });
+
+      Object.values(window.submittedApplicationsMap || {}).forEach(app => {
+        if (app && !updatedAppNos.has(app.appNo) && isMatchingEligibleEoiApp(app)) {
+          applyTenderStateToApp(app);
+        }
+      });
+
       savePersistedPlots();
+      if (typeof savePersistedApplications === 'function') savePersistedApplications();
       if (typeof renderOicPlotTable === 'function') renderOicPlotTable();
       if (typeof syncPlotsWithInvestorView === 'function') syncPlotsWithInvestorView();
       if (typeof updateOicStats === 'function') updateOicStats();
+      if (typeof updateOicProcessStats === 'function') updateOicProcessStats();
+      if (typeof renderOicApplicationsTable === 'function') renderOicApplicationsTable();
+      if (typeof renderInvestorDashboard === 'function') renderInvestorDashboard();
+      if (typeof renderSubsidyDashboard === 'function') renderSubsidyDashboard();
+      if (typeof renderAuthorityWorkbench === 'function' && window.currentOfficerRole) {
+        renderAuthorityWorkbench(window.currentOfficerRole);
+      }
 
+      const appSummarySuffix = updatedAppCount > 0
+        ? ` &bull; <b>${updatedAppCount}</b> application(s) updated to <b>Submitted on Tender</b>`
+        : '';
       const banner = document.getElementById('ft-success-banner');
       const bannerTxt = document.getElementById('ft-success-banner-text');
       if (banner && bannerTxt) {
-        bannerTxt.innerHTML = `<b>&#10003; EOI Tender Notice Floated &amp; Published:</b> Plot <b>${escapePlotHtml(plotNo)}</b> (${escapePlotHtml(plotRec.plotName || nameVal)}, ${escapePlotHtml(formatAcres(plotRec.sizeAcres))}) at <b>${escapePlotHtml(parkName)}</b> &bull; Window: <b>${escapePlotHtml(displayStart)}</b> to <b>${escapePlotHtml(displayEnd)}</b>.`;
+        bannerTxt.innerHTML = `<b>&#10003; EOI Tender Notice Floated &amp; Published:</b> Plot <b>${escapePlotHtml(plotNo)}</b> (${escapePlotHtml(plotRec.plotName || nameVal)}, ${escapePlotHtml(formatAcres(plotRec.sizeAcres))}) at <b>${escapePlotHtml(parkName)}</b> &bull; Window: <b>${escapePlotHtml(tenderStartDate)}</b> to <b>${escapePlotHtml(tenderEndDate)}</b>${appSummarySuffix}.`;
         banner.classList.remove('hidden');
       }
-      showGlobalToast(`Tender floated & published live for ${plotNo} (${parkName}).`, 'success');
+      showGlobalToast(
+        updatedAppCount > 0
+          ? `Tender floated for ${plotNo} (${parkName}). ${updatedAppCount} application(s) marked "Submitted on Tender".`
+          : `Tender floated & published live for ${plotNo} (${parkName}).`,
+        'success'
+      );
     }
 
     // Initialize state on DOM ready (Fault-isolated per module so any partial UI edit never breaks the rest of the portal)
