@@ -3235,8 +3235,15 @@
     }
 
     @keyframes tenderDateBlink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.25; }
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.25;
+      }
     }
 
     .tender-date-blink {
@@ -3610,7 +3617,7 @@
           <a href="javascript:void(0)" onclick="switchView('oic-float-tender')" id="nav-oic-float-tender"
             style="padding-left:28px;position:relative">
             <span class="i">&#128227;</span>
-            <span style="font-size:13px;font-weight:600">Float Tender for EOI</span>
+            <span style="font-size:13px;font-weight:600">Float E-bidding for EOI</span>
           </a>
           <a href="javascript:void(0)" onclick="switchView('oic-generate-loa')" id="nav-oic-generate-loa"
             style="padding-left:28px;position:relative">
@@ -6347,6 +6354,15 @@
                   </div>
                 </div>
 
+                <!-- Allotment Type Indicator Badge (EOI Allotment vs Mega Project Allotment) -->
+                <div id="loa-allotment-type-wrap" class="hidden" style="margin-top:-4px;align-items:center;gap:8px;">
+                  <span id="loa-allotment-type-badge"
+                    class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    style="display:inline-flex;align-items:center;padding:4px 12px;border-radius:9999px;font-size:11.5px;font-weight:700;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;">
+                    Allotment Type: EOI Allotment
+                  </span>
+                </div>
+
                 <!-- Row 2: Old Land Premium Amount & Updated Land Premium (Post E-Bidding) -->
                 <div
                   style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start;">
@@ -6395,12 +6411,15 @@
                       <span>Development Charges:</span>
                       <b id="loa-calc-dev-charges" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
                     </div>
-                    <div style="display:flex;justify-content:space-between;gap:8px;color:#065f46;align-items:flex-start;">
+                    <div
+                      style="display:flex;justify-content:space-between;gap:8px;color:#065f46;align-items:flex-start;">
                       <span>
                         Less: 25% Advance Paid (on Old Land Premium)
-                        <span style="display:block;font-size:10px;color:#047857;font-weight:500;">(Non-refundable Application Fee excluded)</span>
+                        <span style="display:block;font-size:10px;color:#047857;font-weight:500;">(Non-refundable
+                          Application Fee excluded)</span>
                       </span>
-                      <b id="loa-calc-advance-paid" style="font-family:monospace;color:#059669;white-space:nowrap;">- Rs. 0.00</b>
+                      <b id="loa-calc-advance-paid" style="font-family:monospace;color:#059669;white-space:nowrap;">-
+                        Rs. 0.00</b>
                     </div>
                     <div
                       style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #cbd5e1;padding-top:5px;margin-top:2px;">
@@ -6419,7 +6438,8 @@
                     </div>
                     <div id="loa-preview-dirty-notice" class="hidden"
                       style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:4px;padding:7px 11px;font-size:12px;font-weight:600;">
-                      Selection or Land Premium modified. Click <b>Save &amp; Preview</b> to view the updated LOA template.
+                      Selection or Land Premium modified. Click <b>Save &amp; Preview</b> to view the updated LOA
+                      template.
                     </div>
                   </div>
                   <div style="display:flex;align-items:center;gap:10px;margin-left:auto;">
@@ -6478,7 +6498,7 @@
       </div>
 
       <!-- ========================================================================= -->
-      <!-- VIEW 6C: OIC IT PARK - FLOAT TENDER FOR EOI (#view-oic-float-tender)      -->
+      <!-- VIEW 6C: OIC IT PARK - FLOAT E-bidding FOR EOI (#view-oic-float-tender)      -->
       <!-- Matches Reference Screen (image_d63fbe.png)                               -->
       <!-- ========================================================================= -->
       <div id="view-oic-float-tender" class="hidden flex-1"
@@ -6487,7 +6507,7 @@
 
           <!-- Page Header -->
           <div>
-            <h2 style="font-size:20px;font-weight:700;color:#0f172a;margin:0;line-height:1.3;">Float Tender for EOI
+            <h2 style="font-size:20px;font-weight:700;color:#0f172a;margin:0;line-height:1.3;">Float E-bidding for EOI
               Applications</h2>
             <p style="font-size:12.5px;color:#64748b;margin:4px 0 0 0;">Review and act upon investor proposals</p>
           </div>
@@ -7441,8 +7461,8 @@
 
                   <div id="authority-scrutiny-context" class="hidden rounded border p-3 text-xs"></div>
 
-                  <form id="authority-scrutiny-form" onsubmit="submitAuthorityWorkbenchAction(event)" class="space-y-3.5"
-                    style="display:flex;flex-direction:column;gap:14px;" novalidate>
+                  <form id="authority-scrutiny-form" onsubmit="submitAuthorityWorkbenchAction(event)"
+                    class="space-y-3.5" style="display:flex;flex-direction:column;gap:14px;" novalidate>
                     <!-- Action Taken * -->
                     <div>
                       <label for="authority-action-select"
@@ -7480,7 +7500,8 @@
                         oninput="clearAuthorityValidation('comment')" class="subsidy-textarea"
                         style="min-height:110px;resize:vertical;"></textarea>
                       <div id="authority-comment-err" class="hidden text-red-600 text-[11px] font-semibold mt-1"
-                        style="color:#dc2626;font-size:11px;margin-top:4px;">Comment is mandatory before submitting an action.</div>
+                        style="color:#dc2626;font-size:11px;margin-top:4px;">Comment is mandatory before submitting an
+                        action.</div>
                     </div>
 
                     <!-- View Inspection / Scrutiny Log Link + Submit -->
@@ -8721,8 +8742,8 @@
       } else if (viewName === 'oic-float-tender') {
         window.currentActiveRole = 'OIC_IT_PARK';
         if (oicFloatTender) oicFloatTender.classList.remove('hidden');
-        if (heroSub) heroSub.innerHTML = '<span>Plot Management &gt;&gt; Float Tender for EOI</span><span>&#8681; Land Tender Publication</span>';
-        if (heroH1) heroH1.textContent = 'Authority Dashboard - Float Tender for EOI';
+        if (heroSub) heroSub.innerHTML = '<span>Plot Management &gt;&gt; Float E-bidding for EOI</span><span>&#8681; Land Tender Publication</span>';
+        if (heroH1) heroH1.textContent = 'Authority Dashboard - Float E-bidding for EOI';
         if (userPillName) userPillName.textContent = 'OIC IT Park';
         if (userBoxOic) userBoxOic.classList.remove('hidden');
         if (navOic) navOic.classList.remove('hidden');
@@ -9856,25 +9877,6 @@
     }
 
     function cancelApplicantQueryRectification() {
-      clearApplicantQueryRectificationMode(true);
-      switchView('dashboard');
-    }
-
-    function applyEoiFormSnapshotForRectification(app) {
-      if (!app) return;
-      const snap = (app.formSnapshot && typeof app.formSnapshot === 'object') ? app.formSnapshot : null;
-      const setVal = (id, val) => {
-        const el = document.getElementById(id);
-        if (!el || val === undefined || val === null) return;
-        if (el.type === 'checkbox') el.checked = Boolean(val);
-        else el.value = String(val);
-      };
-      if (snap) {
-        Object.entries(snap).forEach(([k, v]) => {
-          if (k === 'directors') return;
-          setVal(k, v);
-        });
-      } else {
         setVal('applicant-name', app.orgName || '');
         setVal('applicant-inc-date', app.incDate && app.incDate !== '—' ? app.incDate : '');
         setVal('applicant-cin', app.cin || '');
@@ -12947,6 +12949,67 @@
       populateLoaEligibleAppsDropdown(parkName, chosenPlot, preselectAppNo);
     }
 
+    function resolveLoaAllotmentType(app, plotRec, itPark, plotNo) {
+      const candidates = [
+        app?.applicationType,
+        app?.landType,
+        plotRec?.landType,
+        plotRec?.applicationType
+      ];
+      const invPlot = (typeof oicPlotInventory !== 'undefined' && Array.isArray(oicPlotInventory) && plotNo)
+        ? oicPlotInventory.find(p =>
+            (p.plotNo === plotNo || p.id === plotNo) &&
+            (!itPark || !p.itPark || p.itPark === itPark || p.park === itPark)
+          )
+        : null;
+      if (invPlot) {
+        candidates.push(invPlot.landType, invPlot.applicationType);
+      }
+      for (const raw of candidates) {
+        if (!raw) continue;
+        const lower = String(raw).trim().toLowerCase();
+        if (lower.includes('mega')) return 'Mega Project Allotment';
+        if (lower.includes('eoi')) return 'EOI Allotment';
+      }
+      return 'EOI Allotment';
+    }
+
+    function updateLoaAllotmentTypeBadge(app, plotRec, itPark, plotNo) {
+      const wrap = document.getElementById('loa-allotment-type-wrap');
+      const badge = document.getElementById('loa-allotment-type-badge');
+      if (!wrap || !badge) return;
+
+      const resolvedPlot = plotNo !== undefined && plotNo !== null
+        ? plotNo
+        : ((document.getElementById('loa-plot-no-select')?.value) || window.currentLoaPlotNo || '');
+      const resolvedPark = itPark || (document.getElementById('loa-it-park-select')?.value) || window.currentLoaItPark || '';
+
+      if (!resolvedPlot && !app) {
+        wrap.classList.add('hidden');
+        wrap.style.display = 'none';
+        return;
+      }
+
+      const allotmentType = resolveLoaAllotmentType(app, plotRec, resolvedPark, resolvedPlot);
+      const isMega = allotmentType.toLowerCase().includes('mega');
+
+      wrap.classList.remove('hidden');
+      wrap.style.display = 'flex';
+      badge.textContent = `Allotment Type: ${allotmentType}`;
+
+      if (isMega) {
+        badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200';
+        badge.style.background = '#faf5ff';
+        badge.style.color = '#6b21a8';
+        badge.style.border = '1px solid #e9d5ff';
+      } else {
+        badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        badge.style.background = '#ecfdf5';
+        badge.style.color = '#065f46';
+        badge.style.border = '1px solid #a7f3d0';
+      }
+    }
+
     function handleLoaPlotNoChange(plotNo) {
       if (!window._initializingLoaView) {
         markLoaInputsModifiedAfterPreview();
@@ -12955,6 +13018,10 @@
       window.currentLoaAppNo = null;
       const bannerEl = document.getElementById('loa-success-banner');
       if (bannerEl) bannerEl.classList.add('hidden');
+      const plotRec = window.currentLoaPlotNo
+        ? findSelectedLoaPlotRecord(window.currentLoaItPark, window.currentLoaPlotNo)
+        : null;
+      updateLoaAllotmentTypeBadge(null, plotRec, window.currentLoaItPark, window.currentLoaPlotNo);
       const wasInitializing = window._initializingLoaView;
       window._initializingLoaView = true;
       try {
@@ -13119,6 +13186,10 @@
           : 'Generate LOA';
       }
 
+      const resolvedPark = app?.itPark || plotRec?.itPark || document.getElementById('loa-it-park-select')?.value || window.currentLoaItPark || '';
+      const resolvedPlot = app?.plotNo || app?.plotKey || plotRec?.plotNo || document.getElementById('loa-plot-no-select')?.value || window.currentLoaPlotNo || '';
+      updateLoaAllotmentTypeBadge(app, plotRec, resolvedPark, resolvedPlot);
+
       const fin = computeLoaFinancialBreakdown(app, plotRec, updInput ? updInput.value : undefined);
       syncLoaSummaryDisplay(fin);
       renderLoaLetterSheet(app, plotRec, fin);
@@ -13243,7 +13314,10 @@
         ? ` @ Rs. ${formatLoaAmountPlain(Math.round(fin.devCharges / acresNumeric))}/- per Acre`
         : '';
       const policyName = app?.policyName || 'Madhya Pradesh IT, ITeS and ESDM Investment Promotion Policy 2023';
-      const trackDesc = app?.projTitle || app?.applicationType || 'IT/ITeS/ESDM Project';
+      const allotmentTrack = resolveLoaAllotmentType(app, plotRec, itPark, plotNo);
+      const isMegaProject = String(allotmentTrack).toLowerCase().includes('mega');
+      const loaDocumentTitle = isMegaProject ? 'PROVISIONAL LETTER OF ALLOTMENT (LOA)' : 'LETTER OF ALLOTMENT (LOA)';
+      const trackDesc = app?.projTitle || app?.applicationType || allotmentTrack || 'IT/ITeS/ESDM Project';
       const submittedDate = app?.appDate || (app?.pendingSince ? app.pendingSince.slice(0, 10) : todayStr);
       const loiRefStr = app?.loaRefNo
         ? `${app.loaRefNo} (dated ${todayStr})`
@@ -13300,7 +13374,7 @@
 
         <!-- Document Title -->
         <div style="text-align:center;font-size:13.5px;font-weight:800;color:#0f172a;text-decoration:underline;letter-spacing:0.03em;margin:14px 0 14px;">
-          PROVISIONAL LETTER OF ALLOTMENT (LOA)
+          ${loaDocumentTitle}
         </div>
 
         <!-- Subject & Reference Line -->
@@ -13526,7 +13600,7 @@
   </script>
   <script>
     // =========================================================================
-    // OIC IT PARK - FLOAT TENDER FOR EOI ENGINE (#view-oic-float-tender)
+    // OIC IT PARK - FLOAT E-bidding FOR EOI ENGINE (#view-oic-float-tender)
     // =========================================================================
     const FLOAT_TENDER_PARK_CATALOG = [
       'Crystal IT Park, Indore',
