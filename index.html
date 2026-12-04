@@ -9878,6 +9878,287 @@
         setVal('applicant-name', app.orgName || '');
         setVal('applicant-inc-date', app.incDate && app.incDate !== '—' ? app.incDate : '');
         setVal('applicant-cin', app.cin || '');
+        setVal('applicant-pan', app.pan || '');
+        setVal('applicant-gstin', app.gstin || '');
+        setVal('applicant-reg-address', app.regAddress || '');
+        setVal('auth-name', app.signatory || '');
+        setVal('auth-designation', app.designation || '');
+        setVal('auth-mobile', app.mobile || '');
+        setVal('auth-email', app.email || '');
+        setVal('proj-title', app.projTitle || '');
+        setVal('proj-manpower', app.headcount || '');
+        setVal('proj-timeline', app.timeline || '');
+      }
+      if (typeof calculateProjectFinancials === 'function') calculateProjectFinancials();
+      [1, 2, 3, 4, 5].forEach(n => {
+        const panel = document.getElementById('sec-' + n);
+        if (panel) {
+          panel.classList.remove('is-collapsed');
+          panel.classList.add('is-expanded');
+        }
+      });
+    }
+
+    function openApplicantQueryRectification(appNo) {
+      const app = (window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo];
+      if (!app) {
+        showGlobalToast(`Application ${appNo} could not be loaded.`, 'error');
+        return;
+      }
+
+      window.activeQueryRectificationAppNo = app.appNo;
+      try {
+        if (typeof STORAGE_KEYS !== 'undefined') localStorage.setItem(STORAGE_KEYS.RECTIFY_APP, app.appNo);
+      } catch (e) { }
+
+      openEoiFormForPlot(app.plotKey || app.plotNo, {
+        skipDraftRestore: true,
+        preserveRectification: true,
+        fallbackApp: app
+      });
+
+      applyEoiFormSnapshotForRectification(app);
+
+      // Find latest OIC Query history entry for exact timestamp & fallback remark
+      const queryHistoryEntries = (app.history || []).filter(h => (h.status || '').toLowerCase().includes('query raised'));
+      const latestQueryEntry = queryHistoryEntries.length > 0 ? queryHistoryEntries[queryHistoryEntries.length - 1] : null;
+      const queryTimestamp = latestQueryEntry?.timestamp || app.pendingSince || '—';
+      const queryRemarkText = (app.queryRemarks && app.queryRemarks.trim())
+        ? app.queryRemarks.trim()
+        : (latestQueryEntry?.remark || 'OIC IT Park has raised a query requiring rectification and resubmission.');
+
+      const formContainer = document.querySelector('#view-eoi-form .gov-form-container');
+      if (formContainer) {
+        const existingBanner = document.getElementById('eoi-query-rectification-banner');
+        if (existingBanner) existingBanner.remove();
+
+        const bannerEl = document.createElement('div');
+        bannerEl.id = 'eoi-query-rectification-banner';
+        bannerEl.className = 'mb-6 rounded-xl border-2 border-amber-400 bg-amber-50/90 shadow-sm overflow-hidden';
+        bannerEl.innerHTML = `
+          <div class="bg-gradient-to-r from-amber-700 to-red-700 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg leading-none">⚠️</span>
+              <div>
+                <h3 class="font-bold text-sm tracking-wide m-0 text-white">Official Query Raised by OIC IT Park — Rectification Required</h3>
+                <div class="text-[11px] text-amber-100 mt-0.5">
+                  Application No: <span class="font-mono font-bold text-white">${escapePlotHtml(app.appNo)}</span>
+                  &bull; ${escapePlotHtml(app.plotDisplay || `${app.plotNo} • ${app.itPark}`)}
+                  &bull; Query Raised On: <span class="font-mono">${escapePlotHtml(queryTimestamp)}</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="cancelApplicantQueryRectification()"
+              class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-1.5 rounded border border-white/30 cursor-pointer transition">
+              &larr; Back to Dashboard
+            </button>
+          </div>
+          <div class="p-5 space-y-4 text-xs text-slate-800">
+            <div class="bg-white border border-red-200 rounded-lg p-3.5 shadow-2xs">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-red-700 mb-1">OIC IT Park Query Comment:</div>
+              <div class="text-slate-900 font-medium text-xs leading-relaxed whitespace-pre-wrap">${escapePlotHtml(queryRemarkText)}</div>
+            </div>
+            <div>
+              <label for="applicant-query-reply-note" class="block text-xs font-bold text-slate-800 mb-1.5">
+                Applicant Clarification / Rectification Note <span class="text-red-600">*</span>
+              </label>
+              <textarea id="applicant-query-reply-note" rows="3"
+                placeholder="Describe all corrections, updated project figures, or rectified statutory documents made in response to OIC IT Park's query..."
+                oninput="this.classList.remove('border-red-500'); document.getElementById('applicant-query-reply-note-err')?.classList.add('hidden');"
+                class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"></textarea>
+              <p id="applicant-query-reply-note-err" class="hidden text-[11px] text-red-600 font-semibold mt-1">
+                Please enter your Clarification / Rectification Note before resubmitting.
+              </p>
+              <p class="text-[11px] text-slate-600 mt-1">
+                Review and edit any required form fields (Sections 1–4) or replace/upload documents (Section 5) below, then click <b>Resubmit Rectified Application</b>.
+              </p>
+            </div>
+          </div>
+        `;
+        formContainer.insertBefore(bannerEl, formContainer.firstChild);
+      }
+
+      // Switch primary submit button to enabled Rectification Resubmission Mode
+      const submitBtn = document.getElementById('btn-submit-affix-dsc');
+      if (submitBtn) {
+        submitBtn.innerHTML = '<span>Resubmit Rectified Application</span>';
+        submitBtn.removeAttribute('disabled');
+        submitBtn.classList.remove('cursor-not-allowed', 'opacity-50');
+        submitBtn.classList.add('cursor-pointer');
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showGlobalToast(`Application ${app.appNo} opened in Query Rectification Mode.`, 'info');
+    }
+
+    function submitApplicantQueryRectification() {
+      const appNo = window.activeQueryRectificationAppNo;
+      const app = (window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo];
+      if (!app) {
+        showGlobalToast('Target queried application record not found.', 'error');
+        clearApplicantQueryRectificationMode(true);
+        return;
+      }
+
+      const replyNoteEl = document.getElementById('applicant-query-reply-note');
+      const replyNoteErr = document.getElementById('applicant-query-reply-note-err');
+      const replyNote = replyNoteEl?.value?.trim() || '';
+      if (!replyNote) {
+        if (replyNoteEl) {
+          replyNoteEl.classList.add('border-red-500');
+          replyNoteEl.focus();
+          replyNoteEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (replyNoteErr) replyNoteErr.classList.remove('hidden');
+        showGlobalToast('Please enter Applicant Clarification / Rectification Note before resubmitting.', 'error');
+        return;
+      }
+
+      // Validate all mandatory EOI form sections 1-5 & Form-2 declaration consent
+      const validators = [
+        [1, validateSection1],
+        [2, validateSection2],
+        [3, validateSection3],
+        [4, validateSection4],
+        [5, validateSection5]
+      ];
+      for (const [secNum, fn] of validators) {
+        if (!fn(true)) {
+          const panel = document.getElementById('sec-' + secNum);
+          if (panel) { panel.classList.remove('is-collapsed'); panel.classList.add('is-expanded'); }
+          panel?.scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+      }
+
+      const consent = document.getElementById('declaration-consent');
+      if (!consent || !consent.checked) {
+        showGlobalToast('Please confirm the Form-2 Undertaking and Terms & Conditions before resubmitting.', 'error');
+        consent?.focus();
+        document.getElementById('sec-5')?.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+
+      // Sync updated form snapshot, attachments, and summary fields back to the application record
+      syncAppRecordSummaryFromEoiForm(app);
+
+      const ts = formatCurrentOicTimestamp();
+      app.status = 'Query Responded';
+      app.applicationAt = 'OIC IT Park';
+      app.stage = 'initial_scrutiny';
+      app.pendingSince = ts;
+      app.history = app.history || [];
+      app.history.push({
+        actor: app.orgName,
+        timestamp: ts,
+        status: 'Query Responded',
+        remark: replyNote
+      });
+
+      window.submittedApplicationsMap[app.appNo] = app;
+      if (typeof savePersistedApplications === 'function') savePersistedApplications();
+
+      clearApplicantQueryRectificationMode(true);
+      try {
+        localStorage.removeItem(STORAGE_KEYS.ACTIVE_PLOT);
+      } catch (e) { }
+
+      if (typeof renderInvestorDashboard === 'function') renderInvestorDashboard();
+      if (typeof updateOicStats === 'function') updateOicStats();
+      if (typeof updateOicProcessStats === 'function') updateOicProcessStats();
+      if (typeof renderOicApplicationsTable === 'function') renderOicApplicationsTable();
+
+      switchView('dashboard');
+      showGlobalToast(`Rectified application ${app.appNo} resubmitted to OIC IT Park (Query Responded).`, 'success');
+    }
+
+    function respondToQueryFromInvestor(appNo) {
+      openApplicantQueryRectification(appNo);
+    }
+
+    let investorActiveKpiFilter = 'applied';
+
+    function selectInvestorKpi(cardEl, kpiKey) {
+      investorActiveKpiFilter = kpiKey || 'applied';
+      document.querySelectorAll('#view-dashboard .grid .k').forEach(k => k.classList.remove('act'));
+      if (cardEl) cardEl.classList.add('act');
+      renderInvestorDashboard();
+    }
+
+    function resumeInvestorDraft(plotKey) {
+      openEoiFormForPlot(plotKey);
+    }
+
+    function renderInvestorDashboard() {
+      const allApps = window.oicLandApplications || [];
+      const draftsMap = (typeof loadEoiDraftsMap === 'function') ? loadEoiDraftsMap() : {};
+      const draftEntries = Object.entries(draftsMap);
+
+      const draftCount = draftEntries.length;
+      const dscPendingCount = allApps.filter(a => a.stage === 'dsc_pending').length;
+      const paymentPendingCount = allApps.filter(a => a.stage === 'post_approval' || (a.status || '').toLowerCase().includes('loa generated')).length;
+      const queriedCount = allApps.filter(a => a.stage === 'queried').length;
+      const pendingAgrCount = allApps.filter(a => a.stage === 'lease_deed' || (a.status || '').toLowerCase().includes('lease deed')).length;
+      const vcCount = 0;
+      const appliedCount = allApps.length;
+
+      const setMetric = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+      setMetric('metric-draft-count', draftCount);
+      setMetric('metric-dsc-pending-count', dscPendingCount);
+      setMetric('metric-payment-pending-count', paymentPendingCount);
+      setMetric('metric-query-raised-count', queriedCount);
+      setMetric('metric-pending-agreement-count', pendingAgrCount);
+      setMetric('metric-vc-count', vcCount);
+      setMetric('metric-applied-count', appliedCount);
+
+      const heading = document.getElementById('investor-table-heading');
+      const tbody = document.getElementById('applied-tbody');
+      if (!tbody) return;
+
+      const headingMap = {
+        draft: 'Saved Draft Applications',
+        dsc_pending: 'DSC Pending Applications',
+        payment_pending: 'Payment Pending / Post-Approval LOA Applications',
+        queried: 'Query Raised Applications',
+        pending_agreement: 'Pending Agreement / Lease Deed Applications',
+        vc: 'Video Conferencing Applications',
+        applied: 'Applied application list'
+      };
+      if (heading) heading.textContent = headingMap[investorActiveKpiFilter] || 'Applied application list';
+
+      if (investorActiveKpiFilter === 'draft') {
+        if (draftEntries.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="10" style="padding:28px;text-align:center;color:#64748b;">No saved drafts yet. Click <b>Apply for EOI</b> to start a Land Allotment application and click <b>Save as draft</b>.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = draftEntries.map(([plotKey, d], idx) => {
+          const savedTime = d._savedAt ? new Date(d._savedAt).toLocaleString('en-IN') : '-';
+          const org = d['applicant-name'] || 'Draft Application';
+          const auth = d['auth-name'] || 'Authorized Signatory';
+          const cin = d['applicant-cin'] || '-';
+          const proj = `${d._itPark || 'IT Park'} (${d._plotNo || plotKey})`;
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td style="text-align:left;color:var(--text);font-weight:600">${escapePlotHtml(org)}<br><span style="font-size:11px;color:var(--muted);font-weight:normal">${escapePlotHtml(auth)}</span></td>
+              <td>${escapePlotHtml(d._landType || 'EOI Allotment')}</td>
+              <td>${escapePlotHtml(proj)}</td>
+              <td style="font-family:monospace">${escapePlotHtml(cin)}</td>
+              <td style="font-family:monospace">${escapePlotHtml(savedTime)}</td>
+              <td style="font-family:monospace;font-weight:700;color:#29a3e0">DRAFT-${escapePlotHtml(plotKey)}</td>
+              <td style="font-family:monospace">-</td>
+              <td><span class="bg-sky-100 text-sky-800 font-bold px-2 py-0.5 rounded text-[11px]">Draft Saved</span></td>
+              <td><button type="button" onclick="resumeInvestorDraft('${escapePlotHtml(plotKey)}')" class="bg-[#4267b2] hover:bg-[#3557a0] text-white font-bold text-xs px-2.5 py-1 rounded shadow cursor-pointer transition">Resume Draft</button></td>
+            </tr>
+          `;
+        }).join('');
+        return;
+      }
+
+      let filtered = allApps.slice();
       if (investorActiveKpiFilter === 'dsc_pending') {
         filtered = filtered.filter(a => a.stage === 'dsc_pending');
       } else if (investorActiveKpiFilter === 'payment_pending') {
