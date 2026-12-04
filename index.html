@@ -82,6 +82,7 @@
       VIEW: 'mpsedc_active_view_v1',
       SCRUTINY_APP: 'mpsedc_active_scrutiny_app_v1',
       SUBSIDY_APP: 'mpsedc_active_subsidy_app_v1',
+      AUTHORITY_APP: 'mpsedc_active_authority_app_v1',
       LOA_APP: 'mpsedc_active_loa_app_v1',
       RECTIFY_APP: 'mpsedc_active_rectification_app_v1',
       ACTIVE_PLOT: 'mpsedc_active_plot_key_v1',
@@ -3651,6 +3652,11 @@
               class="hidden bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold px-3 py-1.5 rounded flex items-center gap-1.5 transition cursor-pointer"
               style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);color:#ffffff;font-size:12px;font-weight:700;padding:5px 12px;border-radius:4px;cursor:pointer;">
               <span>&larr;</span><span>Back to Dashboard</span>
+            </button>
+            <button type="button" id="hero-back-authority-btn" onclick="switchView('authority-workbench')"
+              class="hidden bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold px-3 py-1.5 rounded flex items-center gap-1.5 transition cursor-pointer"
+              style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);color:#ffffff;font-size:12px;font-weight:700;padding:5px 12px;border-radius:4px;cursor:pointer;">
+              <span>&larr;</span><span>Back to Pending List</span>
             </button>
           </div>
           <!-- Header Dropdown Trigger ("World123" / "OIC IT Park" / "Subsidy Admin") -->
@@ -7276,48 +7282,240 @@
             </div>
           </div>
 
-          <!-- Inline Selected File Action Card (Preserved Workflow Controls) -->
-          <div id="authority-action-card"
-            class="hidden border border-slate-200 rounded overflow-hidden shadow-sm bg-white">
-            <div class="px-5 py-3 bg-[#3b5998] text-white font-bold text-sm flex items-center justify-between">
-              <span id="authority-action-heading">Review Application</span>
-              <button type="button" onclick="document.getElementById('authority-action-card')?.classList.add('hidden')"
-                class="text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded cursor-pointer">&times; Close</button>
-            </div>
-            <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
-              <div id="authority-app-summary" class="space-y-3 bg-slate-50 border border-slate-200 rounded p-4"></div>
-              <form onsubmit="submitAuthorityWorkbenchAction(event)" class="space-y-3.5" novalidate>
-                <div>
-                  <label for="authority-action-select" class="block font-bold text-slate-700 mb-1">Action Taken <span
-                      class="text-red-600">*</span></label>
-                  <select id="authority-action-select" onchange="handleAuthorityActionSelectChange()"
-                    class="w-full border border-slate-300 rounded px-3 py-2 text-xs bg-white text-slate-800"></select>
-                </div>
-                <div id="authority-query-target-wrap" class="hidden">
-                  <label for="authority-query-target" class="block font-bold text-slate-700 mb-1">Target Lower Officer
-                    to Query Back <span class="text-red-600">*</span></label>
-                  <select id="authority-query-target"
-                    class="w-full border border-slate-300 rounded px-3 py-2 text-xs bg-white text-slate-800"></select>
-                </div>
-                <div>
-                  <label for="authority-comment-input" class="block font-bold text-slate-700 mb-1">Scrutiny / Query
-                    Remarks <span class="text-red-600">*</span></label>
-                  <textarea id="authority-comment-input" rows="3"
-                    placeholder="Enter financial/policy remarks or specific query instructions..."
-                    class="w-full border border-slate-300 rounded px-3 py-2 text-xs text-slate-800"></textarea>
-                </div>
-                <div class="flex items-center justify-between pt-1">
-                  <button type="button" onclick="openScrutinyLogModal(window.currentAuthorityAppNo)"
-                    class="text-xs font-semibold text-[#3b5998] underline cursor-pointer bg-transparent border-0 p-0">View
-                    Inspection / Scrutiny Log</button>
-                  <button type="submit"
-                    class="bg-[#4267b2] hover:bg-[#3557a0] text-white font-bold text-xs px-5 py-2 rounded shadow-sm cursor-pointer">Submit
-                    Action</button>
-                </div>
-              </form>
-            </div>
+          <!-- Inert compatibility placeholder (Scrutiny now opens full-screen in #view-authority-scrutiny-detail) -->
+          <div id="authority-action-card" class="hidden"></div>
+
+        </div>
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- VIEW 9B: HIGHER AUTHORITY FULL-PAGE SCRUTINY (#view-authority-scrutiny-detail) -->
+      <!-- Dedicated Two-Column Scrutiny & Action View for FINANCE_ADMIN, ED & MD    -->
+      <!-- ========================================================================= -->
+      <div id="view-authority-scrutiny-detail" class="hidden flex-1" style="margin-top: -22px;">
+        <div class="subsidy-outer-card space-y-4">
+
+          <div id="authority-incoming-query-banner"
+            class="hidden rounded border-2 border-red-300 bg-red-50/95 p-3.5 shadow-2xs"
+            style="border:1.5px solid #fca5a5;background:#fef2f2;padding:12px;border-radius:4px;margin-bottom:14px;">
           </div>
 
+          <div class="subsidy-split-grid">
+
+            <!-- LEFT COLUMN (68%): Application Preview + Attachments + Map / Plot Location -->
+            <div class="subsidy-split-left space-y-4">
+
+              <!-- Accordion 1: Application Preview (Open by default, #3b5998 header) -->
+              <div class="border border-slate-200 rounded-[3px] overflow-hidden shadow-xs bg-white"
+                style="border:1px solid #dbe1ea;border-radius:3px;overflow:hidden;background:#fff;">
+                <button type="button" onclick="toggleAccordion('authority-preview')" class="subsidy-acc-header">
+                  <span>Application Preview</span>
+                  <span id="chevron-authority-preview"
+                    class="text-base font-mono transition-transform duration-200">&#9652;</span>
+                </button>
+                <div id="content-authority-preview" class="p-3 bg-white border-t border-slate-200"
+                  style="padding:12px;background:#fff;">
+
+                  <!-- Dark PDF Viewer Frame -->
+                  <div style="border:1px solid #cbd5e1;overflow:hidden;background:#525659;">
+                    <!-- Dark Toolbar -->
+                    <div class="subsidy-pdf-toolbar">
+                      <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="opacity:0.85;" title="Document Outline">&#9776;</span>
+                        <span id="authority-form-badge"
+                          style="font-size:11px;font-family:monospace;background:#202325;padding:2px 7px;border-radius:3px;">Form
+                          1</span>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <button type="button" onclick="adjustAuthorityZoom(-0.1)"
+                          style="background:transparent;border:0;color:#e2e8f0;padding:2px 6px;font-weight:700;cursor:pointer;"
+                          title="Zoom Out">&minus;</button>
+                        <span id="authority-zoom-label"
+                          style="background:#1e2124;border:1px solid #475569;padding:1px 8px;border-radius:2px;font-size:11px;font-family:monospace;">100%</span>
+                        <button type="button" onclick="adjustAuthorityZoom(0.1)"
+                          style="background:transparent;border:0;color:#e2e8f0;padding:2px 6px;font-weight:700;cursor:pointer;"
+                          title="Zoom In">+</button>
+                        <button type="button" onclick="adjustAuthorityZoom(0)"
+                          style="background:transparent;border:0;color:#e2e8f0;padding:2px 5px;font-size:11px;cursor:pointer;"
+                          title="Fit Page (100%)">&#9634;</button>
+                        <span style="font-size:11px;color:#cbd5e1;">1 of 1</span>
+                        <span style="color:#64748b;margin:0 2px;">|</span>
+                        <button type="button" onclick="downloadSubsidyDossier(window.currentAuthorityAppNo)"
+                          style="background:#4267b2;border:0;color:#ffffff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:3px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"
+                          title="Download Application Summary">
+                          <span>&#11015;</span><span>Download</span>
+                        </button>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:10px;">
+                        <button type="button" onclick="openScrutinyLogModal(window.currentAuthorityAppNo)"
+                          style="background:transparent;border:0;color:#e2e8f0;font-size:12px;cursor:pointer;"
+                          title="Inspect Log">&#128269;</button>
+                      </div>
+                    </div>
+
+                    <!-- Signature Validity Bar -->
+                    <div id="authority-pdf-sig-bar" class="subsidy-pdf-sigbar">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span>&#127894;</span>
+                        <span>This document is digitally signed. All signatures are valid.</span>
+                        <a href="javascript:void(0)" onclick="openScrutinyLogModal(window.currentAuthorityAppNo)"
+                          style="color:#60a5fa;text-decoration:underline;font-weight:500;">View signatures</a>
+                      </div>
+                      <button type="button"
+                        onclick="document.getElementById('authority-pdf-sig-bar')?.classList.add('hidden')"
+                        style="color:#94a3b8;font-size:15px;font-weight:700;padding:0 4px;cursor:pointer;background:transparent;border:0;line-height:1;"
+                        aria-label="Dismiss">&times;</button>
+                    </div>
+
+                    <!-- White Official MPSEDC PDF Document Sheet -->
+                    <div style="padding:18px;overflow:auto;max-height:740px;background:#525659;">
+                      <div id="authority-doc-sheet" class="oic-doc-sheet origin-top transition-transform duration-150">
+                        <!-- Populated dynamically by renderAuthorityDocumentSheet(app) -->
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+
+              <!-- Accordion 2: Attachments (Expandable) -->
+              <div style="border:1px solid #dbe1ea;border-radius:3px;overflow:hidden;background:#fff;margin-top:14px;">
+                <button type="button" onclick="toggleAccordion('authority-attachments')" class="subsidy-acc-header">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span>Attachments</span>
+                    <span id="authority-attachments-badge"
+                      style="background:rgba(255,255,255,0.2);color:#fff;font-size:11px;padding:2px 8px;border-radius:9999px;font-weight:600;">0
+                      Files</span>
+                  </div>
+                  <span id="chevron-authority-attachments"
+                    class="text-base font-mono transition-transform duration-200">&#9662;</span>
+                </button>
+                <div id="content-authority-attachments" class="hidden p-4 bg-white border-t border-slate-200"
+                  style="padding:14px;">
+                  <div class="overflow-x-auto border border-slate-200 rounded">
+                    <table class="w-full text-xs text-left border-collapse"
+                      style="width:100%;border-collapse:collapse;font-size:12px;">
+                      <thead class="bg-[#dfe5f5] text-slate-800 font-semibold border-b border-slate-300"
+                        style="background:#dfe5f5;">
+                        <tr>
+                          <th class="p-3 text-center w-16" style="padding:8px;">S No.</th>
+                          <th class="p-3" style="padding:8px;">File Name / Document Title</th>
+                          <th class="p-3 text-center w-36" style="padding:8px;">Mandatory/Optional</th>
+                          <th class="p-3 text-center w-32" style="padding:8px;">Verification Status</th>
+                        </tr>
+                      </thead>
+                      <tbody id="authority-attachments-tbody" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Accordion 3: Map / Plot Location (Expandable) -->
+              <div style="border:1px solid #dbe1ea;border-radius:3px;overflow:hidden;background:#fff;margin-top:14px;">
+                <button type="button" onclick="toggleAccordion('authority-map')" class="subsidy-acc-header">
+                  <span>Map / Plot Location</span>
+                  <span id="chevron-authority-map"
+                    class="text-base font-mono transition-transform duration-200">&#9662;</span>
+                </button>
+                <div id="content-authority-map" class="hidden p-4 bg-white border-t border-slate-200"
+                  style="padding:14px;">
+                  <div id="authority-map-container">
+                    <!-- Populated dynamically by renderAuthorityPlotMap(app) -->
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN (32% Sticky Action & History Sidebar) -->
+            <div class="subsidy-split-right space-y-4">
+
+              <!-- Card 1: Action -->
+              <div class="subsidy-action-card">
+                <div class="subsidy-acc-header" style="cursor:default;">
+                  <span>Action</span>
+                  <span id="authority-stage-pill"
+                    class="text-[10px] bg-white/20 px-2 py-0.5 rounded font-semibold">Stage 2 Scrutiny</span>
+                </div>
+                <div class="subsidy-action-body">
+
+                  <div id="authority-scrutiny-context" class="hidden rounded border p-3 text-xs"></div>
+
+                  <form id="authority-scrutiny-form" onsubmit="submitAuthorityWorkbenchAction(event)" class="space-y-3.5"
+                    style="display:flex;flex-direction:column;gap:14px;" novalidate>
+                    <!-- Action Taken * -->
+                    <div>
+                      <label for="authority-action-select"
+                        style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:6px;">
+                        Action Taken<span style="color:#dc2626;margin-left:2px;">*</span>
+                      </label>
+                      <select id="authority-action-select" onchange="handleAuthorityActionSelectChange()"
+                        class="subsidy-input">
+                        <option value="">-- Please Select --</option>
+                      </select>
+                      <div id="authority-action-err" class="hidden text-red-600 text-[11px] font-semibold mt-1"
+                        style="color:#dc2626;font-size:11px;margin-top:4px;">Please select an Action Taken option.</div>
+                    </div>
+
+                    <!-- Target Lower Officer to Query Back * (Dynamic) -->
+                    <div id="authority-query-target-wrap" class="hidden">
+                      <label for="authority-query-target"
+                        style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:6px;">
+                        Target Lower Officer to Query Back<span style="color:#dc2626;margin-left:2px;">*</span>
+                      </label>
+                      <select id="authority-query-target" onchange="clearAuthorityValidation('target')"
+                        class="subsidy-input"></select>
+                      <div id="authority-target-err" class="hidden text-red-600 text-[11px] font-semibold mt-1"
+                        style="color:#dc2626;font-size:11px;margin-top:4px;">Please select a target lower officer.</div>
+                    </div>
+
+                    <!-- Comment * -->
+                    <div>
+                      <label for="authority-comment-input"
+                        style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:6px;">
+                        Comment <span style="color:#dc2626;margin-left:2px;">*</span>
+                      </label>
+                      <textarea id="authority-comment-input" rows="5"
+                        placeholder="Enter financial/policy remarks or specific query instructions..."
+                        oninput="clearAuthorityValidation('comment')" class="subsidy-textarea"
+                        style="min-height:110px;resize:vertical;"></textarea>
+                      <div id="authority-comment-err" class="hidden text-red-600 text-[11px] font-semibold mt-1"
+                        style="color:#dc2626;font-size:11px;margin-top:4px;">Comment is mandatory before submitting an action.</div>
+                    </div>
+
+                    <!-- View Inspection / Scrutiny Log Link + Submit -->
+                    <div style="display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding-top:2px;">
+                      <button type="button" onclick="openScrutinyLogModal(window.currentAuthorityAppNo)"
+                        style="font-size:12.5px;color:#3b5998;text-decoration:underline;cursor:pointer;background:transparent;border:0;padding:0;text-align:left;">
+                        View Inspection / Scrutiny Log
+                      </button>
+                      <button type="submit" id="authority-submit-btn" class="subsidy-btn-primary">
+                        Submit
+                      </button>
+                    </div>
+                  </form>
+
+                </div>
+              </div>
+
+              <!-- Card 2: Application History -->
+              <div style="border:1px solid #dbe1ea;border-radius:3px;overflow:hidden;background:#fff;margin-top:14px;">
+                <button type="button" onclick="toggleAccordion('authority-history')" class="subsidy-acc-header">
+                  <span>Application History</span>
+                  <span id="chevron-authority-history"
+                    class="text-base font-mono transition-transform duration-200">&#9652;</span>
+                </button>
+                <div id="content-authority-history" class="border-t border-slate-200">
+                  <div id="authority-history-timeline"
+                    style="padding:14px;background:#f8fafc;max-height:360px;overflow-y:auto;">
+                    <!-- Populated dynamically -->
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
         </div>
       </div>
 
@@ -8342,6 +8540,7 @@
       const subsidyDash = document.getElementById('view-subsidy-dashboard');
       const subsidyScrutiny = document.getElementById('view-subsidy-scrutiny');
       const authWorkbench = document.getElementById('view-authority-workbench');
+      const authScrutiny = document.getElementById('view-authority-scrutiny-detail');
       const mainHero = document.getElementById('main-hero') || document.querySelector('.hero');
 
       const navDash = document.getElementById('nav-dashboard');
@@ -8352,6 +8551,7 @@
       const heroScrutiny = document.getElementById('hero-scrutiny-content');
       const heroBackPendingBtn = document.getElementById('hero-back-pending-btn');
       const heroBackSubsidyBtn = document.getElementById('hero-back-subsidy-btn');
+      const heroBackAuthorityBtn = document.getElementById('hero-back-authority-btn');
       const userPillName = document.getElementById('user-pill-name');
       const userBoxInvestor = document.getElementById('user-box-investor');
       const userBoxOic = document.getElementById('user-box-oic');
@@ -8368,7 +8568,7 @@
       const navOicLoa = document.getElementById('nav-oic-generate-loa');
       const navOicFloatTender = document.getElementById('nav-oic-float-tender');
 
-      [dash, land, eoi, eoiPreview, oic, oicScrutiny, oicVacant, oicAdd, oicGenerateLoa, oicFloatTender, subsidyDash, subsidyScrutiny, authWorkbench].forEach(v => {
+      [dash, land, eoi, eoiPreview, oic, oicScrutiny, oicVacant, oicAdd, oicGenerateLoa, oicFloatTender, subsidyDash, subsidyScrutiny, authWorkbench, authScrutiny].forEach(v => {
         if (v) v.classList.add('hidden');
       });
 
@@ -8376,6 +8576,7 @@
       if (heroScrutiny) heroScrutiny.classList.add('hidden');
       if (heroBackPendingBtn) heroBackPendingBtn.classList.add('hidden');
       if (heroBackSubsidyBtn) heroBackSubsidyBtn.classList.add('hidden');
+      if (heroBackAuthorityBtn) heroBackAuthorityBtn.classList.add('hidden');
 
       [userBoxInvestor, userBoxOic, userBoxSubsidy, userBoxOfficer].forEach(b => { if (b) b.classList.add('hidden'); });
       [navInvestor, navOic, navSubsidy, navOfficer].forEach(n => { if (n) n.classList.add('hidden'); });
@@ -8385,7 +8586,7 @@
         a.classList.remove('on');
       });
 
-      const isAuthorityView = viewName.startsWith('oic-') || viewName.startsWith('subsidy-') || viewName === 'authority-workbench';
+      const isAuthorityView = viewName.startsWith('oic-') || viewName.startsWith('subsidy-') || viewName === 'authority-workbench' || viewName === 'authority-scrutiny-detail';
 
       // Adjust hero bottom padding & background
       if (mainHero) {
@@ -8407,6 +8608,9 @@
           }
           if (viewName === 'subsidy-scrutiny' && typeof currentSubsidyAppNo !== 'undefined' && currentSubsidyAppNo) {
             localStorage.setItem(STORAGE_KEYS.SUBSIDY_APP, currentSubsidyAppNo);
+          }
+          if (viewName === 'authority-scrutiny-detail' && typeof window.currentAuthorityAppNo !== 'undefined' && window.currentAuthorityAppNo) {
+            localStorage.setItem(STORAGE_KEYS.AUTHORITY_APP, window.currentAuthorityAppNo);
           }
           if (viewName === 'oic-generate-loa' && typeof window.currentLoaAppNo !== 'undefined' && window.currentLoaAppNo) {
             localStorage.setItem(STORAGE_KEYS.LOA_APP, window.currentLoaAppNo);
@@ -8570,6 +8774,27 @@
         if (listTitle) listTitle.textContent = activeRole === 'FINANCE_ADMIN' ? 'All Application list' : 'Pending Application list';
         window.authorityActiveKpiFilter = activeRole === 'FINANCE_ADMIN' ? 'all' : 'pending';
         if (typeof renderAuthorityWorkbench === 'function') renderAuthorityWorkbench(activeRole);
+      } else if (viewName === 'authority-scrutiny-detail') {
+        const activeRole = window.currentOfficerRole || 'FINANCE_ADMIN';
+        window.currentActiveRole = activeRole;
+        const roleMeta = {
+          FINANCE_ADMIN: { user: 'FinanceAdmin', label: 'Finance Admin', exec: false },
+          ED: { user: 'CGMMPSEDC', label: 'Executive Director', exec: true },
+          MD: { user: 'MDMPSEDC', label: 'Managing Director', exec: true }
+        }[activeRole] || { user: 'FinanceAdmin', label: 'Finance Admin', exec: false };
+        if (authScrutiny) authScrutiny.classList.remove('hidden');
+        if (heroStandard) heroStandard.classList.add('hidden');
+        if (heroScrutiny) heroScrutiny.classList.remove('hidden');
+        if (heroBackAuthorityBtn) heroBackAuthorityBtn.classList.remove('hidden');
+        if (userPillName) userPillName.textContent = roleMeta.label;
+        const obUser = document.getElementById('officer-box-username');
+        const obRole = document.getElementById('officer-box-role');
+        if (obUser) obUser.textContent = roleMeta.user;
+        if (obRole) obRole.textContent = roleMeta.label;
+        if (userBoxOfficer) userBoxOfficer.classList.remove('hidden');
+        if (navOfficer) navOfficer.classList.remove('hidden');
+        document.getElementById('nav-officer-finance')?.classList.toggle('hidden', roleMeta.exec);
+        document.getElementById('nav-officer-exec')?.classList.toggle('hidden', !roleMeta.exec);
       } else {
         window.currentActiveRole = 'APPLICANT';
         if (dash) dash.classList.remove('hidden');
@@ -9653,287 +9878,6 @@
         setVal('applicant-name', app.orgName || '');
         setVal('applicant-inc-date', app.incDate && app.incDate !== '—' ? app.incDate : '');
         setVal('applicant-cin', app.cin || '');
-        setVal('applicant-pan', app.pan || '');
-        setVal('applicant-gstin', app.gstin || '');
-        setVal('applicant-reg-address', app.regAddress || '');
-        setVal('auth-name', app.signatory || '');
-        setVal('auth-designation', app.designation || '');
-        setVal('auth-mobile', app.mobile || '');
-        setVal('auth-email', app.email || '');
-        setVal('proj-title', app.projTitle || '');
-        setVal('proj-manpower', app.headcount || '');
-        setVal('proj-timeline', app.timeline || '');
-      }
-      if (typeof calculateProjectFinancials === 'function') calculateProjectFinancials();
-      [1, 2, 3, 4, 5].forEach(n => {
-        const panel = document.getElementById('sec-' + n);
-        if (panel) {
-          panel.classList.remove('is-collapsed');
-          panel.classList.add('is-expanded');
-        }
-      });
-    }
-
-    function openApplicantQueryRectification(appNo) {
-      const app = (window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo];
-      if (!app) {
-        showGlobalToast(`Application ${appNo} could not be loaded.`, 'error');
-        return;
-      }
-
-      window.activeQueryRectificationAppNo = app.appNo;
-      try {
-        if (typeof STORAGE_KEYS !== 'undefined') localStorage.setItem(STORAGE_KEYS.RECTIFY_APP, app.appNo);
-      } catch (e) { }
-
-      openEoiFormForPlot(app.plotKey || app.plotNo, {
-        skipDraftRestore: true,
-        preserveRectification: true,
-        fallbackApp: app
-      });
-
-      applyEoiFormSnapshotForRectification(app);
-
-      // Find latest OIC Query history entry for exact timestamp & fallback remark
-      const queryHistoryEntries = (app.history || []).filter(h => (h.status || '').toLowerCase().includes('query raised'));
-      const latestQueryEntry = queryHistoryEntries.length > 0 ? queryHistoryEntries[queryHistoryEntries.length - 1] : null;
-      const queryTimestamp = latestQueryEntry?.timestamp || app.pendingSince || '—';
-      const queryRemarkText = (app.queryRemarks && app.queryRemarks.trim())
-        ? app.queryRemarks.trim()
-        : (latestQueryEntry?.remark || 'OIC IT Park has raised a query requiring rectification and resubmission.');
-
-      const formContainer = document.querySelector('#view-eoi-form .gov-form-container');
-      if (formContainer) {
-        const existingBanner = document.getElementById('eoi-query-rectification-banner');
-        if (existingBanner) existingBanner.remove();
-
-        const bannerEl = document.createElement('div');
-        bannerEl.id = 'eoi-query-rectification-banner';
-        bannerEl.className = 'mb-6 rounded-xl border-2 border-amber-400 bg-amber-50/90 shadow-sm overflow-hidden';
-        bannerEl.innerHTML = `
-          <div class="bg-gradient-to-r from-amber-700 to-red-700 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
-              <span class="text-lg leading-none">⚠️</span>
-              <div>
-                <h3 class="font-bold text-sm tracking-wide m-0 text-white">Official Query Raised by OIC IT Park — Rectification Required</h3>
-                <div class="text-[11px] text-amber-100 mt-0.5">
-                  Application No: <span class="font-mono font-bold text-white">${escapePlotHtml(app.appNo)}</span>
-                  &bull; ${escapePlotHtml(app.plotDisplay || `${app.plotNo} • ${app.itPark}`)}
-                  &bull; Query Raised On: <span class="font-mono">${escapePlotHtml(queryTimestamp)}</span>
-                </div>
-              </div>
-            </div>
-            <button type="button" onclick="cancelApplicantQueryRectification()"
-              class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-3 py-1.5 rounded border border-white/30 cursor-pointer transition">
-              &larr; Back to Dashboard
-            </button>
-          </div>
-          <div class="p-5 space-y-4 text-xs text-slate-800">
-            <div class="bg-white border border-red-200 rounded-lg p-3.5 shadow-2xs">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-red-700 mb-1">OIC IT Park Query Comment:</div>
-              <div class="text-slate-900 font-medium text-xs leading-relaxed whitespace-pre-wrap">${escapePlotHtml(queryRemarkText)}</div>
-            </div>
-            <div>
-              <label for="applicant-query-reply-note" class="block text-xs font-bold text-slate-800 mb-1.5">
-                Applicant Clarification / Rectification Note <span class="text-red-600">*</span>
-              </label>
-              <textarea id="applicant-query-reply-note" rows="3"
-                placeholder="Describe all corrections, updated project figures, or rectified statutory documents made in response to OIC IT Park's query..."
-                oninput="this.classList.remove('border-red-500'); document.getElementById('applicant-query-reply-note-err')?.classList.add('hidden');"
-                class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"></textarea>
-              <p id="applicant-query-reply-note-err" class="hidden text-[11px] text-red-600 font-semibold mt-1">
-                Please enter your Clarification / Rectification Note before resubmitting.
-              </p>
-              <p class="text-[11px] text-slate-600 mt-1">
-                Review and edit any required form fields (Sections 1–4) or replace/upload documents (Section 5) below, then click <b>Resubmit Rectified Application</b>.
-              </p>
-            </div>
-          </div>
-        `;
-        formContainer.insertBefore(bannerEl, formContainer.firstChild);
-      }
-
-      // Switch primary submit button to enabled Rectification Resubmission Mode
-      const submitBtn = document.getElementById('btn-submit-affix-dsc');
-      if (submitBtn) {
-        submitBtn.innerHTML = '<span>Resubmit Rectified Application</span>';
-        submitBtn.removeAttribute('disabled');
-        submitBtn.classList.remove('cursor-not-allowed', 'opacity-50');
-        submitBtn.classList.add('cursor-pointer');
-      }
-
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      showGlobalToast(`Application ${app.appNo} opened in Query Rectification Mode.`, 'info');
-    }
-
-    function submitApplicantQueryRectification() {
-      const appNo = window.activeQueryRectificationAppNo;
-      const app = (window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo];
-      if (!app) {
-        showGlobalToast('Target queried application record not found.', 'error');
-        clearApplicantQueryRectificationMode(true);
-        return;
-      }
-
-      const replyNoteEl = document.getElementById('applicant-query-reply-note');
-      const replyNoteErr = document.getElementById('applicant-query-reply-note-err');
-      const replyNote = replyNoteEl?.value?.trim() || '';
-      if (!replyNote) {
-        if (replyNoteEl) {
-          replyNoteEl.classList.add('border-red-500');
-          replyNoteEl.focus();
-          replyNoteEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-        if (replyNoteErr) replyNoteErr.classList.remove('hidden');
-        showGlobalToast('Please enter Applicant Clarification / Rectification Note before resubmitting.', 'error');
-        return;
-      }
-
-      // Validate all mandatory EOI form sections 1-5 & Form-2 declaration consent
-      const validators = [
-        [1, validateSection1],
-        [2, validateSection2],
-        [3, validateSection3],
-        [4, validateSection4],
-        [5, validateSection5]
-      ];
-      for (const [secNum, fn] of validators) {
-        if (!fn(true)) {
-          const panel = document.getElementById('sec-' + secNum);
-          if (panel) { panel.classList.remove('is-collapsed'); panel.classList.add('is-expanded'); }
-          panel?.scrollIntoView({ behavior: 'smooth' });
-          return;
-        }
-      }
-
-      const consent = document.getElementById('declaration-consent');
-      if (!consent || !consent.checked) {
-        showGlobalToast('Please confirm the Form-2 Undertaking and Terms & Conditions before resubmitting.', 'error');
-        consent?.focus();
-        document.getElementById('sec-5')?.scrollIntoView({ behavior: 'smooth' });
-        return;
-      }
-
-      // Sync updated form snapshot, attachments, and summary fields back to the application record
-      syncAppRecordSummaryFromEoiForm(app);
-
-      const ts = formatCurrentOicTimestamp();
-      app.status = 'Query Responded';
-      app.applicationAt = 'OIC IT Park';
-      app.stage = 'initial_scrutiny';
-      app.pendingSince = ts;
-      app.history = app.history || [];
-      app.history.push({
-        actor: app.orgName,
-        timestamp: ts,
-        status: 'Query Responded',
-        remark: replyNote
-      });
-
-      window.submittedApplicationsMap[app.appNo] = app;
-      if (typeof savePersistedApplications === 'function') savePersistedApplications();
-
-      clearApplicantQueryRectificationMode(true);
-      try {
-        localStorage.removeItem(STORAGE_KEYS.ACTIVE_PLOT);
-      } catch (e) { }
-
-      if (typeof renderInvestorDashboard === 'function') renderInvestorDashboard();
-      if (typeof updateOicStats === 'function') updateOicStats();
-      if (typeof updateOicProcessStats === 'function') updateOicProcessStats();
-      if (typeof renderOicApplicationsTable === 'function') renderOicApplicationsTable();
-
-      switchView('dashboard');
-      showGlobalToast(`Rectified application ${app.appNo} resubmitted to OIC IT Park (Query Responded).`, 'success');
-    }
-
-    function respondToQueryFromInvestor(appNo) {
-      openApplicantQueryRectification(appNo);
-    }
-
-    let investorActiveKpiFilter = 'applied';
-
-    function selectInvestorKpi(cardEl, kpiKey) {
-      investorActiveKpiFilter = kpiKey || 'applied';
-      document.querySelectorAll('#view-dashboard .grid .k').forEach(k => k.classList.remove('act'));
-      if (cardEl) cardEl.classList.add('act');
-      renderInvestorDashboard();
-    }
-
-    function resumeInvestorDraft(plotKey) {
-      openEoiFormForPlot(plotKey);
-    }
-
-    function renderInvestorDashboard() {
-      const allApps = window.oicLandApplications || [];
-      const draftsMap = (typeof loadEoiDraftsMap === 'function') ? loadEoiDraftsMap() : {};
-      const draftEntries = Object.entries(draftsMap);
-
-      const draftCount = draftEntries.length;
-      const dscPendingCount = allApps.filter(a => a.stage === 'dsc_pending').length;
-      const paymentPendingCount = allApps.filter(a => a.stage === 'post_approval' || (a.status || '').toLowerCase().includes('loa generated')).length;
-      const queriedCount = allApps.filter(a => a.stage === 'queried').length;
-      const pendingAgrCount = allApps.filter(a => a.stage === 'lease_deed' || (a.status || '').toLowerCase().includes('lease deed')).length;
-      const vcCount = 0;
-      const appliedCount = allApps.length;
-
-      const setMetric = (id, val) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = val;
-      };
-      setMetric('metric-draft-count', draftCount);
-      setMetric('metric-dsc-pending-count', dscPendingCount);
-      setMetric('metric-payment-pending-count', paymentPendingCount);
-      setMetric('metric-query-raised-count', queriedCount);
-      setMetric('metric-pending-agreement-count', pendingAgrCount);
-      setMetric('metric-vc-count', vcCount);
-      setMetric('metric-applied-count', appliedCount);
-
-      const heading = document.getElementById('investor-table-heading');
-      const tbody = document.getElementById('applied-tbody');
-      if (!tbody) return;
-
-      const headingMap = {
-        draft: 'Saved Draft Applications',
-        dsc_pending: 'DSC Pending Applications',
-        payment_pending: 'Payment Pending / Post-Approval LOA Applications',
-        queried: 'Query Raised Applications',
-        pending_agreement: 'Pending Agreement / Lease Deed Applications',
-        vc: 'Video Conferencing Applications',
-        applied: 'Applied application list'
-      };
-      if (heading) heading.textContent = headingMap[investorActiveKpiFilter] || 'Applied application list';
-
-      if (investorActiveKpiFilter === 'draft') {
-        if (draftEntries.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="10" style="padding:28px;text-align:center;color:#64748b;">No saved drafts yet. Click <b>Apply for EOI</b> to start a Land Allotment application and click <b>Save as draft</b>.</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = draftEntries.map(([plotKey, d], idx) => {
-          const savedTime = d._savedAt ? new Date(d._savedAt).toLocaleString('en-IN') : '-';
-          const org = d['applicant-name'] || 'Draft Application';
-          const auth = d['auth-name'] || 'Authorized Signatory';
-          const cin = d['applicant-cin'] || '-';
-          const proj = `${d._itPark || 'IT Park'} (${d._plotNo || plotKey})`;
-          return `
-            <tr>
-              <td>${idx + 1}</td>
-              <td style="text-align:left;color:var(--text);font-weight:600">${escapePlotHtml(org)}<br><span style="font-size:11px;color:var(--muted);font-weight:normal">${escapePlotHtml(auth)}</span></td>
-              <td>${escapePlotHtml(d._landType || 'EOI Allotment')}</td>
-              <td>${escapePlotHtml(proj)}</td>
-              <td style="font-family:monospace">${escapePlotHtml(cin)}</td>
-              <td style="font-family:monospace">${escapePlotHtml(savedTime)}</td>
-              <td style="font-family:monospace;font-weight:700;color:#29a3e0">DRAFT-${escapePlotHtml(plotKey)}</td>
-              <td style="font-family:monospace">-</td>
-              <td><span class="bg-sky-100 text-sky-800 font-bold px-2 py-0.5 rounded text-[11px]">Draft Saved</span></td>
-              <td><button type="button" onclick="resumeInvestorDraft('${escapePlotHtml(plotKey)}')" class="bg-[#4267b2] hover:bg-[#3557a0] text-white font-bold text-xs px-2.5 py-1 rounded shadow cursor-pointer transition">Resume Draft</button></td>
-            </tr>
-          `;
-        }).join('');
-        return;
-      }
-
-      let filtered = allApps.slice();
       if (investorActiveKpiFilter === 'dsc_pending') {
         filtered = filtered.filter(a => a.stage === 'dsc_pending');
       } else if (investorActiveKpiFilter === 'payment_pending') {
@@ -10620,9 +10564,12 @@
     function renderScrutinyPlotMap(app) {
       const container = document.getElementById('scrutiny-map-container');
       if (!container) return;
-      const gis = getItParkGisProfile(app.itPark);
+      container.innerHTML = buildScrutinyPlotMapHtml(app, 'scrutiny-gis-svg', 'adjustScrutinyMapZoom');
+    }
 
-      container.innerHTML = `
+    function buildScrutinyPlotMapHtml(app, svgId, zoomFnName) {
+      const gis = getItParkGisProfile(app.itPark);
+      return `
         <div class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded px-3.5 py-2.5 text-xs">
             <div>
@@ -10631,14 +10578,14 @@
               <span class="font-mono font-semibold text-slate-700">${escapePlotHtml(gis.coords)}</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="adjustScrutinyMapZoom(0.15)" class="w-7 h-7 bg-white border border-slate-300 rounded font-bold text-slate-700 hover:bg-slate-100 cursor-pointer" title="Zoom In">+</button>
-              <button type="button" onclick="adjustScrutinyMapZoom(-0.15)" class="w-7 h-7 bg-white border border-slate-300 rounded font-bold text-slate-700 hover:bg-slate-100 cursor-pointer" title="Zoom Out">&minus;</button>
-              <button type="button" onclick="adjustScrutinyMapZoom(0)" class="px-2.5 h-7 bg-white border border-slate-300 rounded text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">Reset</button>
+              <button type="button" onclick="${zoomFnName}(0.15)" class="w-7 h-7 bg-white border border-slate-300 rounded font-bold text-slate-700 hover:bg-slate-100 cursor-pointer" title="Zoom In">+</button>
+              <button type="button" onclick="${zoomFnName}(-0.15)" class="w-7 h-7 bg-white border border-slate-300 rounded font-bold text-slate-700 hover:bg-slate-100 cursor-pointer" title="Zoom Out">&minus;</button>
+              <button type="button" onclick="${zoomFnName}(0)" class="px-2.5 h-7 bg-white border border-slate-300 rounded text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">Reset</button>
             </div>
           </div>
 
           <div class="relative border border-slate-300 rounded overflow-hidden bg-[#eef3e8] h-[310px]">
-            <svg id="scrutiny-gis-svg" viewBox="0 0 760 320" class="w-full h-full transition-transform duration-150 origin-center">
+            <svg id="${svgId}" viewBox="0 0 760 320" class="w-full h-full transition-transform duration-150 origin-center">
               <!-- Base Park Terrain -->
               <rect width="760" height="320" fill="#eef4ea"/>
               <!-- Subtle GIS Grid -->
@@ -11492,12 +11439,16 @@
       const sheet = document.getElementById('subsidy-doc-sheet');
       if (!sheet) return;
       sheet.style.transform = `scale(${subsidyZoomLevel})`;
+      sheet.innerHTML = buildStage2DossierSheetHtml(app);
+    }
+
+    function buildStage2DossierSheetHtml(app) {
       const rebate = computeRebateSlabBreakdown(app);
       const docsListHtml = (app.attachments || []).map((doc, idx) =>
         `<li class="text-[11.5px] text-slate-800 py-0.5">${idx + 1}. ${escapePlotHtml(doc.title)}</li>`
       ).join('');
 
-      sheet.innerHTML = `
+      return `
         <!-- Official Header with MPSEDC Logo (Left) & MP Govt Seal (Right) -->
         <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:10px;">
           <div style="flex-shrink:0;">
@@ -12043,7 +11994,7 @@
               <td style="padding:12px;text-align:center;">
                 <button type="button" onclick="openAuthorityApplication('${escapePlotHtml(app.appNo)}')"
                   style="background:${isMine ? '#4ade80' : '#475569'};color:#ffffff;font-size:11px;font-weight:700;padding:6px 14px;border-radius:4px;border:0;cursor:pointer;white-space:nowrap;">
-                  ${isMine ? 'View' : 'Inspect'}
+                  ${isMine ? (app.stage === 'post_approval' && String(app.status || '').toLowerCase().includes('pending ed dsc') ? 'Sign LOA' : (app.stage === 'lease_deed' ? 'Registry Sign' : 'Scrutinize')) : 'View'}
                 </button>
               </td>
             </tr>
@@ -12053,33 +12004,146 @@
       setTxt('authority-table-footer-count', rows.length === 0 ? 'Showing 0 entries' : `Showing 1 to ${rows.length} of ${rows.length} entries`);
     }
 
-    function openAuthorityApplication(appNo) {
-      const app = (window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo];
-      if (!app) return;
-      window.currentAuthorityAppNo = appNo;
-      const role = window.currentOfficerRole || 'FINANCE_ADMIN';
-      const card = document.getElementById('authority-action-card');
-      const heading = document.getElementById('authority-action-heading');
-      const summary = document.getElementById('authority-app-summary');
+    let authorityZoomLevel = 1.0;
+    let authorityMapZoomLevel = 1.0;
+
+    function adjustAuthorityZoom(delta) {
+      if (delta === 0) authorityZoomLevel = 1.0;
+      else authorityZoomLevel = Math.min(1.4, Math.max(0.7, +(authorityZoomLevel + delta).toFixed(2)));
+      const sheet = document.getElementById('authority-doc-sheet');
+      const lbl = document.getElementById('authority-zoom-label');
+      if (sheet) sheet.style.transform = `scale(${authorityZoomLevel})`;
+      if (lbl) lbl.textContent = Math.round(authorityZoomLevel * 100) + '%';
+    }
+
+    function adjustAuthorityMapZoom(delta) {
+      if (delta === 0) authorityMapZoomLevel = 1.0;
+      else authorityMapZoomLevel = Math.min(1.4, Math.max(0.8, +(authorityMapZoomLevel + delta).toFixed(2)));
+      const svg = document.getElementById('authority-gis-svg');
+      if (svg) svg.style.transform = `scale(${authorityMapZoomLevel})`;
+    }
+
+    function renderAuthorityDocumentSheet(app) {
+      const sheet = document.getElementById('authority-doc-sheet');
+      if (!sheet) return;
+      sheet.style.transform = `scale(${authorityZoomLevel})`;
+      sheet.innerHTML = buildStage2DossierSheetHtml(app);
+    }
+
+    function renderAuthorityAttachments(app) {
+      const tbody = document.getElementById('authority-attachments-tbody');
+      const badge = document.getElementById('authority-attachments-badge');
+      const atts = app.attachments || [];
+      if (badge) badge.textContent = `${atts.length} Files`;
+      if (!tbody) return;
+      if (atts.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400">No attachments recorded.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = atts.map((d, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 text-center font-mono">${i + 1}</td>
+          <td class="p-2.5">
+            <a href="javascript:void(0)" onclick="previewDocumentDoc('${escapePlotHtml(d.title)}', '${escapePlotHtml(d.fileName)}')"
+              class="text-blue-700 hover:text-blue-900 underline font-semibold">${escapePlotHtml(d.title)}</a>
+            <div class="text-[10.5px] text-slate-500 font-mono">${escapePlotHtml(d.fileName)}</div>
+          </td>
+          <td class="p-2.5 text-center">${d.mandatory ? '<span class="bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full text-[10px] font-bold">Mandatory</span>' : '<span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full text-[10px] font-bold">Optional</span>'}</td>
+          <td class="p-2.5 text-center">${d.verified ? '<span class="text-emerald-700 font-bold">&#10003; Verified by OIC</span>' : '<span class="text-amber-700 font-semibold">Pending</span>'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAuthorityPlotMap(app) {
+      const container = document.getElementById('authority-map-container');
+      if (!container) return;
+      container.innerHTML = buildScrutinyPlotMapHtml(app, 'authority-gis-svg', 'adjustAuthorityMapZoom');
+    }
+
+    function renderAuthorityHistory(app) {
+      const container = document.getElementById('authority-history-timeline');
+      if (!container) return;
+      const hist = app.history || [];
+      if (hist.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-400 italic text-center py-4">No workflow history recorded yet.</div>`;
+        return;
+      }
+      container.innerHTML = hist.map(item => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-slate-800">
+            <span class="truncate">${escapePlotHtml(item.actor)}</span>
+            <span class="font-mono text-[11px] text-slate-600 flex-shrink-0">${escapePlotHtml(item.timestamp)}</span>
+          </div>
+          <div class="scrutiny-speech-bubble">
+            <div class="text-[12px] font-semibold text-[#3b5998]">${escapePlotHtml(item.status)}</div>
+            ${item.remark ? `<div class="text-[11.5px] text-slate-600 mt-1 leading-relaxed">${escapePlotHtml(item.remark)}</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function clearAuthorityValidation(which) {
+      const keys = which === 'all' ? ['action', 'target', 'comment'] : [which];
+      keys.forEach(k => document.getElementById(`authority-${k}-err`)?.classList.add('hidden'));
+      if (which === 'all' || which === 'action') document.getElementById('authority-action-select')?.classList.remove('border-red-500');
+      if (which === 'all' || which === 'target') document.getElementById('authority-query-target')?.classList.remove('border-red-500');
+      if (which === 'all' || which === 'comment') document.getElementById('authority-comment-input')?.classList.remove('border-red-500');
+    }
+
+    function renderAuthorityActionPanel(app, role) {
+      const incomingBanner = document.getElementById('authority-incoming-query-banner');
+      const contextBox = document.getElementById('authority-scrutiny-context');
       const sel = document.getElementById('authority-action-select');
       const targetSel = document.getElementById('authority-query-target');
       const comment = document.getElementById('authority-comment-input');
       const targetWrap = document.getElementById('authority-query-target-wrap');
+      const stagePill = document.getElementById('authority-stage-pill');
 
-      if (card) card.classList.remove('hidden');
-      if (heading) heading.textContent = `${role} Scrutiny — ${app.appNo} (${app.orgName})`;
+      clearAuthorityValidation('all');
       if (comment) comment.value = '';
       if (targetWrap) targetWrap.classList.add('hidden');
 
-      if (summary) {
-        summary.innerHTML = `
+      const isMine = isApplicationAtRole(app, role);
+      const isQueriedBackToMe = isMine && (app.queriedBackTo === role || String(app.status || '').includes('Queried Back'));
+
+      if (incomingBanner) {
+        if (isQueriedBackToMe) {
+          incomingBanner.classList.remove('hidden');
+          incomingBanner.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <div class="font-bold text-red-900 text-sm flex items-center gap-2">
+                <span>&#9888; Queried Back to ${escapePlotHtml(getRoleDisplayLabel(role))}</span>
+                <span class="bg-red-200 text-red-950 text-[10.5px] font-mono px-2 py-0.5 rounded">From: ${escapePlotHtml(app.queriedBackBy || 'Higher Authority')}</span>
+              </div>
+              <span class="font-mono text-[11px] text-red-800">${escapePlotHtml(app.queriedBackTimestamp || app.pendingSince || '')}</span>
+            </div>
+            <div class="text-xs text-red-950 bg-white border border-red-200 rounded p-2.5 leading-relaxed">
+              <b>Query Reason / Instructions:</b> ${escapePlotHtml(app.queriedBackReason || app.queryRemarks || 'Higher authority requested clarification.')}
+            </div>
+          `;
+        } else {
+          incomingBanner.classList.add('hidden');
+          incomingBanner.innerHTML = '';
+        }
+      }
+
+      if (stagePill) {
+        stagePill.textContent = isQueriedBackToMe
+          ? 'Queried Back (Action Needed)'
+          : (isMine ? `${getRoleDisplayLabel(role)} Scrutiny` : (app.status || 'Inspect Mode'));
+      }
+
+      if (contextBox) {
+        contextBox.classList.remove('hidden');
+        contextBox.className = isMine
+          ? 'rounded border p-3 text-xs bg-blue-50 border-blue-200 text-blue-950 space-y-1.5'
+          : 'rounded border p-3 text-xs bg-slate-50 border-slate-200 text-slate-800 space-y-1.5';
+        contextBox.innerHTML = `
           <div><b>Organization:</b> ${escapePlotHtml(app.orgName)} (${escapePlotHtml(app.cin)})</div>
           <div><b>Plot &amp; Track:</b> ${escapePlotHtml(app.plotNo)} &bull; ${escapePlotHtml(app.itPark)} (${escapePlotHtml(app.plotSizeAcres)})</div>
-          <div><b>Policy / Rebate:</b> ${escapePlotHtml(app.policyName)} (${escapePlotHtml(computeRebateSlabBreakdown(app).slabSummary)})</div>
           <div><b>Fee / 25% Advance / Project Cost:</b> ${escapePlotHtml(app.appFee || '₹ 10,000.00')} | <span class="text-emerald-800 font-bold">${escapePlotHtml(app.advanceEmd)}</span> | ${escapePlotHtml(app.totalCost)}</div>
-          <div><b>Means of Finance:</b> ${escapePlotHtml(app.meansOfFinance)}</div>
-          ${app.rebateVerificationNotes ? `<div class="bg-blue-50 border border-blue-200 rounded p-2"><b>Subsidy Admin Verification Note:</b> ${escapePlotHtml(app.rebateVerificationNotes)}</div>` : ''}
-          <div><b>Current Location:</b> <span class="font-mono font-bold">${escapePlotHtml(app.applicationAt)}</span> &bull; <b>Status:</b> ${escapePlotHtml(app.status)}</div>
+          ${app.rebateVerificationNotes ? `<div class="bg-white border border-blue-100 rounded p-2 text-[11px]"><b>Subsidy Admin Verification Note:</b> ${escapePlotHtml(app.rebateVerificationNotes)}</div>` : ''}
+          <div><b>Current Location:</b> <span class="font-mono font-bold">${escapePlotHtml(getRoleDisplayLabel(app.applicationAt))}</span> &bull; <b>Status:</b> ${escapePlotHtml(app.status)}</div>
         `;
       }
 
@@ -12101,24 +12165,83 @@
         ]
       };
       if (targetSel) {
-        targetSel.innerHTML = (lowerMap[role] || lowerMap.FINANCE_ADMIN).map(o => `<option value="${o.value}">${escapePlotHtml(o.label)}</option>`).join('');
+        targetSel.innerHTML = (lowerMap[role] || lowerMap.FINANCE_ADMIN)
+          .map(o => `<option value="${o.value}">${escapePlotHtml(o.label)}</option>`).join('');
       }
 
       if (sel) {
-        const isMine = isApplicationAtRole(app, role);
-        const forwardLabel = role === 'FINANCE_ADMIN'
-          ? 'Verify Fee, 25% EMD & Outlay -> Forward to ED'
-          : role === 'ED'
-            ? 'Recommend Allotment -> Forward to MD'
-            : 'Approve EOI Allotment -> Route to OIC IT Park (LOA / Stage 3)';
-        sel.innerHTML = isMine
-          ? `<option value="">-- Select Action --</option><option value="forward">${forwardLabel}</option><option value="query_back">Raise Query Back to Lower Officer</option>`
-          : `<option value="">-- File currently at ${escapePlotHtml(app.applicationAt)} --</option><option value="query_back">Raise Query Back to Lower Officer (Override)</option>`;
+        const stLower = String(app.status || '').toLowerCase();
+        let roleOpts = [];
+        if (isMine) {
+          if (role === 'FINANCE_ADMIN') {
+            roleOpts = [
+              { value: 'forward', label: 'Verify Fee, 25% EMD & Outlay -> Forward to ED' },
+              { value: 'query_back', label: 'Raise Query Back to Lower Officer' }
+            ];
+          } else if (role === 'ED') {
+            if (app.stage === 'post_approval' && stLower.includes('pending ed dsc')) {
+              roleOpts = [
+                { value: 'sign_loa', label: 'Sign & Issue LOA (DSC)' },
+                { value: 'query_back', label: 'Raise Query Back to Lower Officer' }
+              ];
+            } else if (app.stage === 'lease_deed' || stLower.includes('lease deed')) {
+              roleOpts = [
+                { value: 'registry_sign', label: 'Verify & Complete Final Registry Sign-Off' },
+                { value: 'query_back', label: 'Raise Query Back to Lower Officer' }
+              ];
+            } else {
+              roleOpts = [
+                { value: 'forward', label: 'Recommend Allotment -> Forward to MD' },
+                { value: 'query_back', label: 'Raise Query Back to Lower Officer' }
+              ];
+            }
+          } else if (role === 'MD') {
+            roleOpts = [
+              { value: 'forward', label: 'Approve EOI Allotment -> Route to OIC IT Park (LOA / Stage 3)' },
+              { value: 'reject', label: 'Reject Application' },
+              { value: 'query_back', label: 'Raise Query Back to Lower Officer' }
+            ];
+          }
+          sel.innerHTML = `<option value="">-- Select Action --</option>` +
+            roleOpts.map(o => `<option value="${o.value}">${escapePlotHtml(o.label)}</option>`).join('');
+        } else {
+          sel.innerHTML = `<option value="">-- File currently at ${escapePlotHtml(getRoleDisplayLabel(app.applicationAt))} --</option><option value="query_back">Raise Query Back to Lower Officer (Override)</option>`;
+        }
       }
-      card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function openAuthorityApplication(appNo) {
+      const app = (window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo];
+      if (!app) {
+        showGlobalToast('Application record not found.', 'error');
+        return;
+      }
+      window.currentAuthorityAppNo = app.appNo;
+      const role = window.currentOfficerRole || 'FINANCE_ADMIN';
+      authorityZoomLevel = 1.0;
+      authorityMapZoomLevel = 1.0;
+
+      const heroType = document.getElementById('scrutiny-hero-type');
+      const heroAppNo = document.getElementById('scrutiny-hero-appno');
+      const formBadge = document.getElementById('authority-form-badge');
+      const zoomLbl = document.getElementById('authority-zoom-label');
+      if (heroType) heroType.textContent = `${app.applicationType || 'EOI Allotment'} (${app.formType || 'Form 1'})`;
+      if (heroAppNo) heroAppNo.textContent = app.appNo;
+      if (formBadge) formBadge.textContent = app.formType || 'Form 1';
+      if (zoomLbl) zoomLbl.textContent = '100%';
+
+      document.getElementById('authority-pdf-sig-bar')?.classList.remove('hidden');
+      renderAuthorityDocumentSheet(app);
+      renderAuthorityAttachments(app);
+      renderAuthorityPlotMap(app);
+      renderAuthorityActionPanel(app, role);
+      renderAuthorityHistory(app);
+
+      switchView('authority-scrutiny-detail');
     }
 
     function handleAuthorityActionSelectChange() {
+      clearAuthorityValidation('action');
       const val = document.getElementById('authority-action-select')?.value;
       const wrap = document.getElementById('authority-query-target-wrap');
       if (wrap) wrap.classList.toggle('hidden', val !== 'query_back');
@@ -12129,19 +12252,44 @@
       const app = (window.oicLandApplications || []).find(a => a.appNo === window.currentAuthorityAppNo) || window.submittedApplicationsMap[window.currentAuthorityAppNo];
       if (!app) return;
       const role = window.currentOfficerRole || 'FINANCE_ADMIN';
-      const actionVal = document.getElementById('authority-action-select')?.value || '';
-      const targetRole = document.getElementById('authority-query-target')?.value || 'SUBSIDY_ADMIN';
-      const commentVal = document.getElementById('authority-comment-input')?.value?.trim() || '';
+      const actionEl = document.getElementById('authority-action-select');
+      const targetEl = document.getElementById('authority-query-target');
+      const commentEl = document.getElementById('authority-comment-input');
 
-      if (!actionVal || !commentVal) {
+      const actionVal = actionEl?.value || '';
+      const targetRole = targetEl?.value || 'SUBSIDY_ADMIN';
+      const commentVal = commentEl?.value?.trim() || '';
+
+      clearAuthorityValidation('all');
+      let ok = true;
+      if (!actionVal) {
+        document.getElementById('authority-action-err')?.classList.remove('hidden');
+        actionEl?.classList.add('border-red-500');
+        ok = false;
+      }
+      if (actionVal === 'query_back' && !targetRole) {
+        document.getElementById('authority-target-err')?.classList.remove('hidden');
+        targetEl?.classList.add('border-red-500');
+        ok = false;
+      }
+      if (!commentVal) {
+        document.getElementById('authority-comment-err')?.classList.remove('hidden');
+        commentEl?.classList.add('border-red-500');
+        ok = false;
+      }
+      if (!ok) {
         showGlobalToast('Please select an Action and enter Scrutiny / Query Remarks.', 'error');
         return;
       }
 
       const ts = formatCurrentOicTimestamp();
       app.history = app.history || [];
+      app.pendingSince = ts;
 
       if (actionVal === 'forward') {
+        app.queriedBackTo = '';
+        app.queriedBackBy = '';
+        app.queriedBackReason = '';
         if (role === 'FINANCE_ADMIN') {
           app.status = 'Forwarded to Executive Director (ED)';
           app.applicationAt = 'ED';
@@ -12159,13 +12307,32 @@
           app.history.push({ actor: 'Managing Director (MD)', timestamp: ts, status: 'Approved by MD', remark: commentVal });
         }
         showGlobalToast(`${app.appNo} forwarded by ${role}.`, 'success');
+      } else if (actionVal === 'sign_loa') {
+        app.status = 'LOA Signed by ED (DSC) - Issued to Applicant';
+        app.applicationAt = 'APPLICANT';
+        app.stage = 'post_approval';
+        app.edLoaSignedAt = ts;
+        app.history.push({ actor: 'Executive Director (ED)', timestamp: ts, status: 'LOA Digitally Signed (DSC) & Issued', remark: commentVal });
+        showGlobalToast(`LOA digitally signed & issued for ${app.appNo}.`, 'success');
+      } else if (actionVal === 'registry_sign') {
+        app.status = 'Registry & Lease Deed Completed (Allotment Active)';
+        app.applicationAt = 'APPLICANT';
+        app.stage = 'approved';
+        app.registrySignedAt = ts;
+        app.history.push({ actor: 'Executive Director (ED)', timestamp: ts, status: 'Final Lease Deed Registry Signed (DSC)', remark: commentVal });
+        showGlobalToast(`Final Registry Sign-Off completed for ${app.appNo}.`, 'success');
+      } else if (actionVal === 'reject') {
+        app.status = 'Rejected by Managing Director (MD)';
+        app.applicationAt = 'APPLICANT';
+        app.stage = 'rejected';
+        app.history.push({ actor: 'Managing Director (MD)', timestamp: ts, status: 'Rejected by MD', remark: commentVal });
+        showGlobalToast(`${app.appNo} rejected by Managing Director.`, 'info');
       } else if (actionVal === 'query_back') {
         app.queriedBackBy = role;
         app.queriedBackTo = targetRole;
         app.queriedBackReason = commentVal;
         app.queriedBackTimestamp = ts;
         app.queryRemarks = commentVal;
-        app.pendingSince = ts;
         app.applicationAt = targetRole;
         if (targetRole === 'SUBSIDY_ADMIN') {
           app.status = 'Queried Back (Subsidy Admin)';
@@ -12199,6 +12366,7 @@
       updateOicProcessStats();
       renderOicApplicationsTable();
       renderInvestorDashboard();
+      switchView('authority-workbench');
     }
 
   </script>
@@ -13494,6 +13662,7 @@
         const savedRole = localStorage.getItem(STORAGE_KEYS.ROLE);
         const savedScrutinyApp = localStorage.getItem(STORAGE_KEYS.SCRUTINY_APP);
         const savedSubsidyApp = localStorage.getItem(STORAGE_KEYS.SUBSIDY_APP);
+        const savedAuthorityApp = localStorage.getItem(STORAGE_KEYS.AUTHORITY_APP);
         const savedRectifyApp = localStorage.getItem(STORAGE_KEYS.RECTIFY_APP);
         const savedActivePlot = localStorage.getItem(STORAGE_KEYS.ACTIVE_PLOT);
 
@@ -13511,11 +13680,13 @@
           switchView('oic-float-tender');
         } else if (savedView === 'subsidy-scrutiny' && savedSubsidyApp && window.submittedApplicationsMap?.[savedSubsidyApp]) {
           openSubsidyScrutinyDetail(savedSubsidyApp);
+        } else if (savedView === 'authority-scrutiny-detail' && savedAuthorityApp && window.submittedApplicationsMap?.[savedAuthorityApp]) {
+          openAuthorityApplication(savedAuthorityApp);
         } else if (savedView === 'eoi-form' && savedRectifyApp && window.submittedApplicationsMap?.[savedRectifyApp]) {
           openApplicantQueryRectification(savedRectifyApp);
         } else if (savedView === 'eoi-form' && savedActivePlot && (plotsDatabase?.[savedActivePlot] || (oicPlotInventory || []).some(p => p.id === savedActivePlot || p.plotNo === savedActivePlot))) {
           openEoiFormForPlot(savedActivePlot);
-        } else if (savedView && savedView !== 'eoi-form' && savedView !== 'eoi-preview' && savedView !== 'oic-scrutiny-detail' && savedView !== 'subsidy-scrutiny') {
+        } else if (savedView && savedView !== 'eoi-form' && savedView !== 'eoi-preview' && savedView !== 'oic-scrutiny-detail' && savedView !== 'subsidy-scrutiny' && savedView !== 'authority-scrutiny-detail') {
           switchView(savedView);
         }
       } catch (e) {
