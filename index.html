@@ -191,13 +191,14 @@
       out.globalPolicy.appFeeEoi = roundHalfUpRs(numOr(rg.appFeeEoi, def.globalPolicy.appFeeEoi, 0));
       out.globalPolicy.appFeeMega = roundHalfUpRs(numOr(rg.appFeeMega, def.globalPolicy.appFeeMega, 0));
 
-      if (Array.isArray(rg.rebateSlabs) && rg.rebateSlabs.length > 0) {
+      if (Array.isArray(rg.rebateSlabs) && rg.rebateSlabs.length === 4) {
         const cleanedSlabs = rg.rebateSlabs.map((s, idx) => {
-          const isLast = idx === rg.rebateSlabs.length - 1;
+          const isLast = idx === 3;
+          const fallbackMax = def.globalPolicy.rebateSlabs[idx]?.maxAcres ?? null;
           const pct = Math.min(100, Math.max(0, Number(s?.rebatePct ?? 0)));
           const maxRaw = (isLast || s?.maxAcres === null || s?.maxAcres === undefined || s?.maxAcres === '')
             ? null
-            : Math.max(0.01, Number(s.maxAcres) || 0.5);
+            : Math.max(0.01, Number(s.maxAcres) || fallbackMax || 0.5);
           return { maxAcres: isLast ? null : maxRaw, rebatePct: Number.isFinite(pct) ? pct : 0 };
         });
         out.globalPolicy.rebateSlabs = cleanedSlabs;
@@ -4325,12 +4326,14 @@
                 class="bg-amber-50/50 p-3 rounded-xl border border-amber-300 shadow-2xs flex flex-col justify-between"
                 style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; min-height: 80px;">
                 <div>
-                  <span id="plot-advance-label" class="text-xs font-bold text-amber-800 leading-tight block mb-1">Advance Premium
+                  <span id="plot-advance-label"
+                    class="text-xs font-bold text-amber-800 leading-tight block mb-1">Advance Premium
                     (25%):</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-amber-950 leading-tight"
                     id="plot-advance-display">₹ 61,25,000.00</div>
                 </div>
-                <span id="plot-advance-sub" class="text-[10.5px] font-semibold text-amber-700 leading-none mt-1.5 block">25%
+                <span id="plot-advance-sub"
+                  class="text-[10.5px] font-semibold text-amber-700 leading-none mt-1.5 block">25%
                   Land
                   Premium</span>
               </div>
@@ -6351,7 +6354,8 @@
                 <!-- 1. IT Park Dropdown (Direct listing of all MP IT Parks) -->
                 <div>
                   <label class="form-label" for="input-it-park">IT Park <span class="req">*</span></label>
-                  <select id="input-it-park" class="form-select font-medium" onchange="handleAddPlotParkOrSizeChange()" required>
+                  <select id="input-it-park" class="form-select font-medium" onchange="handleAddPlotParkOrSizeChange()"
+                    required>
                     <option value="">-- Select IT Park --</option>
                     <option value="IT Park Sinhasa, Indore">IT Park Sinhasa, Indore</option>
                     <option value="IT Park Badwai, Bhopal">IT Park Badwai, Bhopal</option>
@@ -6536,7 +6540,8 @@
                     &amp; Lease Rent</span>
                 </div>
                 <div class="bg-amber-50 p-2.5 rounded border border-amber-200">
-                  <span id="add-plot-advance-label" class="text-amber-900 block font-semibold">Advance Premium (25% of Land
+                  <span id="add-plot-advance-label" class="text-amber-900 block font-semibold">Advance Premium (25% of
+                    Land
                     Premium):</span>
                   <span class="text-xs font-semibold font-mono text-amber-950" id="preview-calc-advance">Rs. 0.00</span>
                   <span class="text-[10px] text-amber-800 block mt-0.5">Payable by investor on
@@ -6941,7 +6946,8 @@
                 Edit Guidelines Calculation
               </h2>
               <p style="font-size:12.5px;color:#475569;margin:4px 0 0 0;">
-                Configure IT Park tariff rates, statutory application fees, and unified progressive rebate slabs across all campuses.
+                Configure IT Park tariff rates, statutory application fees, and unified progressive rebate slabs across
+                all campuses.
               </p>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -6970,14 +6976,68 @@
           <!-- Single-Column Full-Width Configuration Form -->
           <div style="display:flex;flex-direction:column;gap:18px;">
 
-            <!-- Card 1: Merged IT Park Tariff & Fee Configuration -->
+            <!-- Card 1 (Top): 1. Progressive Rebate Slabs -->
+            <div
+              style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
+              <div
+                style="background:#0f766e;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                <div>
+                  <div style="font-size:13.5px;font-weight:700;">1. Progressive Rebate Slabs</div>
+                  <div style="font-size:11px;color:#ccfbf1;">Single shared progressive schedule applied uniformly across
+                    every campus</div>
+                </div>
+                <span
+                  style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#f0fdfa;color:#115e59;border:1px solid #99f6e4;">
+                  Shared Across All IT Parks
+                </span>
+              </div>
+
+              <div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
+                <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:6px;">
+                  <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                    <thead>
+                      <tr style="background:#f8fafc;color:#334155;border-bottom:1px solid #e2e8f0;">
+                        <th style="padding:9px 10px;text-align:center;font-weight:700;">Slab #</th>
+                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Plot Area Band (Acres)</th>
+                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Max Cumulative Upper Limit (Acres)
+                        </th>
+                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Rebate Percentage (%)</th>
+                        <th style="padding:9px 10px;text-align:center;font-weight:700;">Investor Pays (%)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="eg-rebate-slabs-tbody">
+                      <!-- Dynamically populated by renderGuidelinesRebateTable() -->
+                    </tbody>
+                  </table>
+                </div>
+
+                <div id="eg-slabs-validation-err" class="hidden"
+                  style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 14px;font-size:12px;font-weight:600;color:#b91c1c;">
+                </div>
+
+                <div
+                  style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:4px;border-top:1px solid #e2e8f0;">
+                  <span style="font-size:11px;color:#64748b;">
+                    Fixed 4-slab schedule across all IT Parks. Cumulative upper limits (Slabs 1–3) must be strictly
+                    ascending; Slab 4 covers remaining area (&infin;).
+                  </span>
+                  <button type="button" id="btn-update-rebate-slabs" onclick="updateProgressiveRebateSlabs()"
+                    style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:9px 22px;border-radius:5px;border:0;box-shadow:0 2px 6px rgba(66,103,178,0.28);cursor:pointer;">
+                    Update
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2 (Bottom): 2. IT Park Tariff & Fees + Live Summary Table -->
             <div
               style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
               <div
                 style="background:#3b5998;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
                 <div>
-                  <div style="font-size:13.5px;font-weight:700;">1. IT Park Tariff &amp; Fee Configuration</div>
-                  <div style="font-size:11px;color:#dbeafe;">Campus-specific land &amp; development rates paired with global statutory fees</div>
+                  <div style="font-size:13.5px;font-weight:700;">2. IT Park Tariff &amp; Fees</div>
+                  <div style="font-size:11px;color:#dbeafe;">Campus-specific land &amp; development rates paired with
+                    global statutory fees</div>
                 </div>
                 <span id="eg-campus-status-badge"
                   class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"
@@ -7009,7 +7069,7 @@
                       Guideline Rate per Acre (&#8377;) <span style="color:#dc2626;">*</span>
                     </label>
                     <input type="number" id="eg-rate-per-acre" min="0" step="1"
-                      oninput="handleGuidelinesLiveInput()"
+                      oninput="handleGuidelinesLiveInput('eg-rate-per-acre')"
                       style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
                     <div id="eg-rate-per-acre-hint" style="font-size:11px;color:#64748b;margin-top:3px;">
                       Direct per-Acre guideline tariff for the selected IT Park
@@ -7022,7 +7082,7 @@
                       Development Charges per Acre (&#8377;) <span style="color:#dc2626;">*</span>
                     </label>
                     <input type="number" id="eg-dev-per-acre" min="0" step="1"
-                      oninput="handleGuidelinesLiveInput()"
+                      oninput="handleGuidelinesLiveInput('eg-dev-per-acre')"
                       style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
                     <div id="eg-dev-per-acre-hint" style="font-size:11px;color:#64748b;margin-top:3px;">
                       Infrastructure &amp; road development tariff / Acre
@@ -7031,9 +7091,11 @@
                 </div>
 
                 <!-- Global Statutory Fees Divider & Fields -->
-                <div style="border-top:1px dashed #cbd5e1;padding-top:14px;display:flex;flex-direction:column;gap:12px;">
+                <div
+                  style="border-top:1px dashed #cbd5e1;padding-top:14px;display:flex;flex-direction:column;gap:12px;">
                   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-                    <span style="font-size:12px;font-weight:700;color:#1e3a8a;">Global Fees &amp; Maintenance Charges</span>
+                    <span style="font-size:12px;font-weight:700;color:#1e3a8a;">Global Fees &amp; Maintenance
+                      Charges</span>
                     <span
                       style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;">
                       Global Policy Rules — Applies Uniformly Across All IT Parks
@@ -7047,7 +7109,7 @@
                         Maintenance Charges (&#8377; / Acre) <span style="color:#dc2626;">*</span>
                       </label>
                       <input type="number" id="eg-maint-per-acre" min="0" step="1" value="0"
-                        oninput="handleGuidelinesLiveInput()"
+                        oninput="handleGuidelinesLiveInput('eg-maint-per-acre')"
                         style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
                       <span style="font-size:10.5px;color:#64748b;">Annual common utility fee per Acre</span>
                     </div>
@@ -7058,7 +7120,7 @@
                         EOI Application Fee (&#8377;) <span style="color:#dc2626;">*</span>
                       </label>
                       <input type="number" id="eg-fee-eoi" min="0" step="1" value="10000"
-                        oninput="handleGuidelinesLiveInput()"
+                        oninput="handleGuidelinesLiveInput('eg-fee-eoi')"
                         style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
                       <span style="font-size:10.5px;color:#64748b;">Default ₹ 10,000 (Non-refundable)</span>
                     </div>
@@ -7069,64 +7131,72 @@
                         Mega Project Application Fee (&#8377;) <span style="color:#dc2626;">*</span>
                       </label>
                       <input type="number" id="eg-fee-mega" min="0" step="1" value="50000"
-                        oninput="handleGuidelinesLiveInput()"
+                        oninput="handleGuidelinesLiveInput('eg-fee-mega')"
                         style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
                       <span style="font-size:10.5px;color:#64748b;">Default ₹ 50,000 (Non-refundable)</span>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
 
-            <!-- Card 2: Unified Progressive Multi-Slab Concession Rebate Matrix -->
-            <div
-              style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
-              <div
-                style="background:#0f766e;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                <div>
-                  <div style="font-size:13.5px;font-weight:700;">2. Unified Progressive Multi-Slab Concession Rebate Matrix</div>
-                  <div style="font-size:11px;color:#ccfbf1;">Single shared progressive schedule applied uniformly across every campus</div>
-                </div>
-                <span
-                  style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#f0fdfa;color:#115e59;border:1px solid #99f6e4;">
-                  Shared Across All IT Parks
-                </span>
-              </div>
-
-              <div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
-                <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:6px;">
-                  <table style="width:100%;border-collapse:collapse;font-size:12px;">
-                    <thead>
-                      <tr style="background:#f8fafc;color:#334155;border-bottom:1px solid #e2e8f0;">
-                        <th style="padding:9px 10px;text-align:center;font-weight:700;">Slab #</th>
-                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Plot Area Band (Acres)</th>
-                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Max Cumulative Upper Limit (Acres)</th>
-                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Rebate Percentage (%)</th>
-                        <th style="padding:9px 10px;text-align:center;font-weight:700;">Investor Pays (%)</th>
-                        <th style="padding:9px 10px;text-align:center;font-weight:700;">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody id="eg-rebate-slabs-tbody">
-                      <!-- Dynamically populated by renderGuidelinesRebateTable() -->
-                    </tbody>
-                  </table>
+                <!-- Inline Completeness Alert & Update Button -->
+                <div id="eg-tariff-validation-err" class="hidden"
+                  style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 14px;font-size:12px;font-weight:600;color:#b91c1c;">
                 </div>
 
-                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <button type="button" id="btn-add-rebate-slab" onclick="addGuidelinesRebateSlab()"
-                      style="background:#0f766e;color:#ffffff;border:0;border-radius:5px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;">
-                      + Add Rebate Slab
-                    </button>
-                    <button type="button" id="btn-reset-default-guidelines" onclick="resetGuidelinesToDefault()"
-                      style="background:#ffffff;color:#334155;border:1px solid #cbd5e1;border-radius:5px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;">
-                      Reset to Default
-                    </button>
-                  </div>
-                  <span style="font-size:11px;color:#64748b;">
-                    Cumulative upper limits must be strictly ascending; final slab covers all remaining area (&infin;).
+                <div
+                  style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:4px;border-top:1px solid #e2e8f0;">
+                  <span style="font-size:11.5px;color:#475569;">
+
                   </span>
+                  <button type="button" id="btn-update-it-park-tariff" onclick="updateSelectedItParkTariff()"
+                    style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:9px 22px;border-radius:5px;border:0;box-shadow:0 2px 6px rgba(66,103,178,0.28);cursor:pointer;">
+                    Update
+                  </button>
                 </div>
+
+                <!-- IT Park-Wise Tariff & Fee Summary Table -->
+                <div
+                  style="border-top:1px dashed #cbd5e1;padding-top:14px;display:flex;flex-direction:column;gap:10px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                    <div>
+                      <div style="font-size:12.5px;font-weight:800;color:#0f172a;">IT Park-Wise Tariff &amp; Fee Summary
+                        Table</div>
+                      <div style="font-size:11px;color:#64748b;">Active saved rates currently reflected to investors
+                        across all MPSEDC IT Parks</div>
+                    </div>
+                    <span
+                      style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#f8fafc;color:#334155;border:1px solid #cbd5e1;">
+                      Investor-Facing Master Schedule
+                    </span>
+                  </div>
+
+                  <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:6px;">
+                    <table id="eg-tariff-summary-table" style="width:100%;border-collapse:collapse;font-size:12px;">
+                      <thead>
+                        <tr style="background:#f8fafc;color:#334155;border-bottom:1px solid #e2e8f0;">
+                          <th style="padding:9px 10px;text-align:center;font-weight:700;white-space:nowrap;">S. No.</th>
+                          <th style="padding:9px 10px;text-align:left;font-weight:700;white-space:nowrap;">IT Park Name
+                          </th>
+                          <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">Guideline
+                            Rate / Acre (&#8377;)</th>
+                          <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">Development
+                            Charges / Acre (&#8377;)</th>
+                          <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">Maintenance
+                            Charges / Acre (&#8377;)</th>
+                          <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">EOI App. Fee
+                            (&#8377;)</th>
+                          <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">Mega Project
+                            App. Fee (&#8377;)</th>
+                          <th style="padding:9px 10px;text-align:center;font-weight:700;white-space:nowrap;">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody id="eg-tariff-summary-tbody">
+                        <!-- Dynamically populated by renderItParkTariffSummaryTable() -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
               </div>
             </div>
 
@@ -7134,7 +7204,8 @@
             <div
               style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
               <div style="font-size:12px;color:#475569;">
-                Saving updates <b style="color:#0f172a;">window.guidelinesMaster</b>, persists in browser storage, and recalculates all Draft &amp; Live plots.
+                Saving updates <b style="color:#0f172a;">window.guidelinesMaster</b>, persists in browser storage, and
+                recalculates all Draft &amp; Live plots.
               </div>
               <button type="button" id="btn-save-guidelines" onclick="saveAndUpdateGuidelines()"
                 style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:10px 24px;border-radius:5px;border:0;box-shadow:0 2px 8px rgba(66,103,178,0.3);cursor:pointer;">
@@ -14722,10 +14793,14 @@
       const tbody = document.getElementById('eg-rebate-slabs-tbody');
       if (!tbody) return;
       const draft = ensureEgWorkingDraft();
-      const slabs = draft.globalPolicy.rebateSlabs || [];
+      const defSlabs = getDefaultGuidelinesMaster().globalPolicy.rebateSlabs;
+      if (!Array.isArray(draft.globalPolicy.rebateSlabs) || draft.globalPolicy.rebateSlabs.length !== 4) {
+        draft.globalPolicy.rebateSlabs = JSON.parse(JSON.stringify(defSlabs));
+      }
+      const slabs = draft.globalPolicy.rebateSlabs;
 
       tbody.innerHTML = slabs.map((slab, idx) => {
-        const isLast = idx === slabs.length - 1;
+        const isLast = idx === 3;
         const bandText = getSlabBandLabel(slabs, idx);
         const rebatePct = Number.isFinite(Number(slab.rebatePct)) ? Number(slab.rebatePct) : 0;
         const payPct = Math.max(0, Math.min(100, 100 - rebatePct));
@@ -14733,8 +14808,7 @@
           ? `<span style="display:inline-block;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:4px;padding:4px 10px;font-weight:700;font-family:monospace;">&infin; (Remaining Area)</span>`
           : `<input type="number" id="eg-slab-max-${idx}" min="0.01" step="0.01" value="${slab.maxAcres}"
                oninput="handleRebateSlabChange(${idx}, 'maxAcres', this.value)"
-               style="width:110px;border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;">`;
-        const canRemove = slabs.length > 1;
+               style="width:110px;border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;">`;
 
         return `
           <tr style="border-bottom:1px solid #e2e8f0;background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
@@ -14744,20 +14818,26 @@
             <td style="padding:8px 10px;">
               <input type="number" id="eg-slab-rebate-${idx}" min="0" max="100" step="0.5" value="${rebatePct}"
                 oninput="handleRebateSlabChange(${idx}, 'rebatePct', this.value)"
-                style="width:92px;border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;">
+                style="width:92px;border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;">
             </td>
             <td id="eg-slab-pay-${idx}" style="padding:8px 10px;text-align:center;font-weight:700;font-family:monospace;color:#0f766e;">
               ${Number.isInteger(payPct) ? payPct : payPct.toFixed(2)}%
             </td>
-            <td style="padding:8px 10px;text-align:center;">
-              <button type="button" onclick="removeGuidelinesRebateSlab(${idx})" ${canRemove ? '' : 'disabled'}
-                style="background:${canRemove ? '#fef2f2' : '#f1f5f9'};color:${canRemove ? '#b91c1c' : '#94a3b8'};border:1px solid ${canRemove ? '#fecaca' : '#cbd5e1'};border-radius:4px;padding:4px 9px;font-size:11px;font-weight:700;cursor:${canRemove ? 'pointer' : 'not-allowed'};">
-                Remove
-              </button>
-            </td>
           </tr>
         `;
       }).join('');
+    }
+
+    function clearEgSlabHighlights() {
+      for (let i = 0; i < 4; i++) {
+        ['eg-slab-max-' + i, 'eg-slab-rebate-' + i].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.style.borderColor = '#cbd5e1';
+            el.style.backgroundColor = '#ffffff';
+          }
+        });
+      }
     }
 
     function handleRebateSlabChange(idx, field, val) {
@@ -14765,8 +14845,13 @@
       const slabs = draft.globalPolicy.rebateSlabs;
       if (!slabs || !slabs[idx]) return;
 
-      const errEl = document.getElementById('eg-validation-err');
-      if (errEl) errEl.classList.add('hidden');
+      document.getElementById('eg-validation-err')?.classList.add('hidden');
+      document.getElementById('eg-slabs-validation-err')?.classList.add('hidden');
+      const changedEl = document.getElementById((field === 'maxAcres' ? 'eg-slab-max-' : 'eg-slab-rebate-') + idx);
+      if (changedEl) {
+        changedEl.style.borderColor = '#cbd5e1';
+        changedEl.style.backgroundColor = '#ffffff';
+      }
 
       const parsed = parseFloat(val);
       if (field === 'maxAcres') {
@@ -14784,83 +14869,244 @@
       }
     }
 
-    function addGuidelinesRebateSlab() {
-      const draft = ensureEgWorkingDraft();
-      const slabs = draft.globalPolicy.rebateSlabs;
-      if (!Array.isArray(slabs) || slabs.length === 0) {
-        draft.globalPolicy.rebateSlabs = [{ maxAcres: 0.5, rebatePct: 75 }, { maxAcres: null, rebatePct: 25 }];
-      } else {
-        const finiteSlabs = slabs.slice(0, -1);
-        const lastFiniteMax = finiteSlabs.length > 0 ? Number(finiteSlabs[finiteSlabs.length - 1].maxAcres) || 1.0 : 0;
-        const newMax = Number((lastFiniteMax + (lastFiniteMax >= 5 ? 5 : 1)).toFixed(2));
-        const finalSlab = slabs[slabs.length - 1];
-        const suggestedRebate = Math.max(0, Math.min(100, Number(finalSlab.rebatePct) || 25));
-        slabs.splice(slabs.length - 1, 0, { maxAcres: newMax, rebatePct: suggestedRebate });
+    function validateProgressiveRebateInputs(draftSlabsFallback) {
+      clearEgSlabHighlights();
+      const nextSlabs = [];
+      let prev = 0;
+
+      for (let i = 0; i < 4; i++) {
+        const isLast = i === 3;
+        const pctEl = document.getElementById('eg-slab-rebate-' + i);
+        const pctRaw = pctEl && pctEl.value !== undefined && pctEl.value !== null
+          ? String(pctEl.value).trim()
+          : (draftSlabsFallback?.[i]?.rebatePct !== undefined ? String(draftSlabsFallback[i].rebatePct) : '');
+        const pct = Number(pctRaw);
+
+        if (pctRaw === '' || !Number.isFinite(pct) || pct < 0 || pct > 100) {
+          if (pctEl) {
+            pctEl.style.borderColor = '#dc2626';
+            pctEl.style.backgroundColor = '#fef2f2';
+          }
+          return {
+            ok: false,
+            message: `Slab ${i + 1}: Rebate Percentage must be a valid number between 0% and 100%.`
+          };
+        }
+
+        let maxAc = null;
+        if (!isLast) {
+          const maxEl = document.getElementById('eg-slab-max-' + i);
+          const maxRaw = maxEl && maxEl.value !== undefined && maxEl.value !== null
+            ? String(maxEl.value).trim()
+            : (draftSlabsFallback?.[i]?.maxAcres !== undefined && draftSlabsFallback?.[i]?.maxAcres !== null ? String(draftSlabsFallback[i].maxAcres) : '');
+          maxAc = Number(maxRaw);
+
+          if (maxRaw === '' || !Number.isFinite(maxAc) || maxAc <= 0 || maxAc <= prev) {
+            if (maxEl) {
+              maxEl.style.borderColor = '#dc2626';
+              maxEl.style.backgroundColor = '#fef2f2';
+            }
+            return {
+              ok: false,
+              message: `Slab ${i + 1}: Max Cumulative Upper Limit must be greater than ${prev.toFixed(2)} Acres (strictly ascending Slabs 1 < 2 < 3).`
+            };
+          }
+          prev = maxAc;
+        }
+
+        nextSlabs.push({ maxAcres: isLast ? null : Number(maxAc.toFixed(2)), rebatePct: pct });
       }
-      renderGuidelinesRebateTable();
+
+      return { ok: true, slabs: nextSlabs, message: '' };
     }
 
-    function removeGuidelinesRebateSlab(idx) {
+    function updateProgressiveRebateSlabs() {
       const draft = ensureEgWorkingDraft();
-      const slabs = draft.globalPolicy.rebateSlabs;
-      if (!Array.isArray(slabs) || slabs.length <= 1) return;
-      slabs.splice(idx, 1);
-      slabs[slabs.length - 1].maxAcres = null;
+      const check = validateProgressiveRebateInputs(draft.globalPolicy?.rebateSlabs);
+      const slabErrEl = document.getElementById('eg-slabs-validation-err');
+      const topErrEl = document.getElementById('eg-validation-err');
+
+      if (!check.ok) {
+        if (slabErrEl) {
+          slabErrEl.textContent = check.message;
+          slabErrEl.classList.remove('hidden');
+        }
+        if (topErrEl) {
+          topErrEl.textContent = check.message;
+          topErrEl.classList.remove('hidden');
+        }
+        showGlobalToast(check.message, 'error');
+        return false;
+      }
+
+      if (slabErrEl) slabErrEl.classList.add('hidden');
+      if (topErrEl) topErrEl.classList.add('hidden');
+
+      const savedClone = JSON.parse(JSON.stringify(window.guidelinesMaster || getDefaultGuidelinesMaster()));
+      savedClone.globalPolicy.rebateSlabs = check.slabs;
+      savePersistedGuidelines(savedClone);
+
+      window.egWorkingDraft = JSON.parse(JSON.stringify(window.guidelinesMaster));
       renderGuidelinesRebateTable();
+      propagateSavedGuidelinesAcrossPortal();
+
+      const msg = 'Progressive Rebate Slabs updated successfully across all IT Parks.';
+      const ban = document.getElementById('eg-success-banner');
+      const banTxt = document.getElementById('eg-success-banner-text');
+      if (ban && banTxt) {
+        banTxt.innerHTML = `<strong>&#10003; Updated:</strong> ${escapePlotHtml(msg)}`;
+        ban.classList.remove('hidden');
+      }
+      showGlobalToast(msg, 'success');
+      return true;
     }
 
-    function resetGuidelinesToDefault() {
-      const def = getDefaultGuidelinesMaster();
-      const draft = ensureEgWorkingDraft();
-      draft.globalPolicy = JSON.parse(JSON.stringify(def.globalPolicy));
-      const curKey = window.egSelectedCampusKey || 'IT Park Indore';
-      if (def.campuses[curKey]) {
-        draft.campuses[curKey] = JSON.parse(JSON.stringify(def.campuses[curKey]));
-      }
-      syncEgCampusCardFromDraft(curKey);
-      syncEgGlobalPolicyInputsFromDraft();
-      renderGuidelinesRebateTable();
-      document.getElementById('eg-validation-err')?.classList.add('hidden');
-      showGlobalToast('Form reset to default guidelines. Click "Save & Update Guidelines" to apply.', 'info');
+    function clearEgFieldHighlights() {
+      ['eg-rate-per-acre', 'eg-dev-per-acre', 'eg-maint-per-acre', 'eg-fee-eoi', 'eg-fee-mega'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.style.borderColor = '#cbd5e1';
+          el.style.backgroundColor = '#ffffff';
+        }
+      });
     }
-    window.resetGuidelinesToSrsDefault = resetGuidelinesToDefault;
+
+    function validateItParkTariffInputs() {
+      clearEgFieldHighlights();
+      const selEl = document.getElementById('eg-campus-select');
+      const campusKey = (selEl?.value || window.egSelectedCampusKey || '').trim();
+
+      const rules = [
+        { id: 'eg-rate-per-acre', gtZero: true },
+        { id: 'eg-dev-per-acre', gtZero: false },
+        { id: 'eg-maint-per-acre', gtZero: false },
+        { id: 'eg-fee-eoi', gtZero: true },
+        { id: 'eg-fee-mega', gtZero: true }
+      ];
+
+      const values = {};
+      const invalidIds = [];
+
+      rules.forEach(rule => {
+        const el = document.getElementById(rule.id);
+        const raw = el && el.value !== undefined && el.value !== null ? String(el.value).trim() : '';
+        const num = Number(raw);
+        const isValid = raw !== '' && Number.isFinite(num) && (rule.gtZero ? num > 0 : num >= 0);
+        if (!isValid) {
+          invalidIds.push(rule.id);
+          if (el) {
+            el.style.borderColor = '#dc2626';
+            el.style.backgroundColor = '#fef2f2';
+          }
+        } else {
+          values[rule.id] = roundHalfUpRs(num);
+        }
+      });
+
+      if (!campusKey || invalidIds.length > 0) {
+        return {
+          ok: false,
+          campusKey,
+          invalidIds,
+          message: 'All tariff and fee fields are mandatory. Please complete all details to update investor-facing amounts; otherwise existing rates will continue to show to investors.'
+        };
+      }
+
+      return {
+        ok: true,
+        campusKey,
+        guidelineRatePerAcre: values['eg-rate-per-acre'],
+        devRatePerAcre: values['eg-dev-per-acre'],
+        maintenanceChargePerAcre: values['eg-maint-per-acre'],
+        appFeeEoi: values['eg-fee-eoi'],
+        appFeeMega: values['eg-fee-mega']
+      };
+    }
+
+    function renderItParkTariffSummaryTable() {
+      const tbody = document.getElementById('eg-tariff-summary-tbody');
+      if (!tbody) return;
+      const saved = window.guidelinesMaster || getDefaultGuidelinesMaster();
+      const g = saved.globalPolicy || {};
+      const selectedKey = window.egSelectedCampusKey || document.getElementById('eg-campus-select')?.value || 'IT Park Indore';
+      const parkOrder = ['IT Park Bhopal', 'IT Park Jabalpur', 'IT Park Indore', 'IT Park Gwalior'];
+
+      tbody.innerHTML = parkOrder.map((parkKey, idx) => {
+        const c = (saved.campuses && saved.campuses[parkKey]) || { label: parkKey, guidelineRatePerAcre: 0, devRatePerAcre: 0, isConfigured: false };
+        const isSelected = parkKey === selectedKey;
+        const isActive = Boolean(c.isConfigured && Number(c.guidelineRatePerAcre) > 0);
+        const rowBg = isSelected ? '#eff6ff' : (idx % 2 === 0 ? '#ffffff' : '#f8fafc');
+        const leftBorder = isSelected ? '3px solid #3b5998' : '3px solid transparent';
+        const statusPill = isActive
+          ? `<span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#dcfce7;color:#166534;border:1px solid #86efac;white-space:nowrap;">Active / Configured</span>`
+          : `<span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;white-space:nowrap;">Pending Configuration</span>`;
+
+        return `
+          <tr style="border-bottom:1px solid #e2e8f0;background:${rowBg};border-left:${leftBorder};transition:background 0.15s;">
+            <td style="padding:9px 10px;text-align:center;font-weight:700;color:#475569;">${idx + 1}</td>
+            <td style="padding:9px 10px;font-weight:700;color:#0f172a;white-space:nowrap;">
+              ${escapePlotHtml(c.label || parkKey)}
+              ${isSelected ? '<span style="margin-left:6px;font-size:10px;font-weight:700;color:#1d4ed8;background:#dbeafe;padding:1px 6px;border-radius:9999px;">Selected</span>' : ''}
+            </td>
+            <td style="padding:9px 10px;text-align:right;font-weight:700;font-family:monospace;color:${isActive ? '#0f172a' : '#94a3b8'};">${escapePlotHtml(formatInrWhole(c.guidelineRatePerAcre || 0))}</td>
+            <td style="padding:9px 10px;text-align:right;font-weight:600;font-family:monospace;color:${isActive ? '#334155' : '#94a3b8'};">${escapePlotHtml(formatInrWhole(c.devRatePerAcre || 0))}</td>
+            <td style="padding:9px 10px;text-align:right;font-weight:600;font-family:monospace;color:#334155;">${escapePlotHtml(formatInrWhole(g.maintenanceChargePerAcre || 0))}</td>
+            <td style="padding:9px 10px;text-align:right;font-weight:700;font-family:monospace;color:#1e3a8a;">${escapePlotHtml(formatInrWhole(g.appFeeEoi || 0))}</td>
+            <td style="padding:9px 10px;text-align:right;font-weight:700;font-family:monospace;color:#1e3a8a;">${escapePlotHtml(formatInrWhole(g.appFeeMega || 0))}</td>
+            <td style="padding:9px 10px;text-align:center;">${statusPill}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function propagateSavedGuidelinesAcrossPortal() {
+      recalculateAllPlotsFromGuidelines();
+      if (typeof syncAddPlotParkOptions === 'function') syncAddPlotParkOptions();
+      if (typeof handleAddPlotParkOrSizeChange === 'function') handleAddPlotParkOrSizeChange();
+      if (typeof renderOicPlotTable === 'function') renderOicPlotTable();
+      if (typeof syncPlotsWithInvestorView === 'function') syncPlotsWithInvestorView();
+      if (typeof updateOicStats === 'function') updateOicStats();
+      if (typeof updateOicProcessStats === 'function') updateOicProcessStats();
+      if (typeof renderInvestorDashboard === 'function') renderInvestorDashboard();
+      if (typeof recalculateLoaSummary === 'function') recalculateLoaSummary();
+      if (typeof renderLoaLetterSheet === 'function' && window.currentLoaAppNo) {
+        const app = (window.oicLandApplications || []).find(a => a.appNo === window.currentLoaAppNo) || window.submittedApplicationsMap?.[window.currentLoaAppNo] || null;
+        if (app) renderLoaLetterSheet(app);
+      }
+    }
 
     function handleEditGuidelinesCampusChange(newCampusKey) {
       readEgCurrentInputsIntoDraft();
+      clearEgFieldHighlights();
+      document.getElementById('eg-validation-err')?.classList.add('hidden');
+      document.getElementById('eg-tariff-validation-err')?.classList.add('hidden');
       syncEgCampusCardFromDraft(newCampusKey);
+      renderItParkTariffSummaryTable();
     }
 
-    function handleGuidelinesLiveInput() {
+    function handleGuidelinesLiveInput(fieldId) {
       document.getElementById('eg-validation-err')?.classList.add('hidden');
+      document.getElementById('eg-tariff-validation-err')?.classList.add('hidden');
+      if (fieldId) {
+        const el = document.getElementById(fieldId);
+        if (el) {
+          el.style.borderColor = '#cbd5e1';
+          el.style.backgroundColor = '#ffffff';
+        }
+      } else {
+        clearEgFieldHighlights();
+      }
       readEgCurrentInputsIntoDraft();
       updateEgCampusStatusBadge();
     }
 
-    function validateGuidelinesDraft(draft) {
-      const key = window.egSelectedCampusKey || 'IT Park Indore';
-      const campus = draft.campuses[key];
-      const g = draft.globalPolicy;
-
-      if (!campus || !Number.isFinite(campus.guidelineRatePerAcre) || campus.guidelineRatePerAcre < 0) {
-        return { ok: false, message: 'Guideline Rate per Acre must be a valid non-negative number.' };
-      }
-      if (!Number.isFinite(campus.devRatePerAcre) || campus.devRatePerAcre < 0) {
-        return { ok: false, message: 'Development Charges per Acre must be a valid non-negative number.' };
-      }
-      if (!Number.isFinite(g.maintenanceChargePerAcre) || g.maintenanceChargePerAcre < 0) {
-        return { ok: false, message: 'Maintenance Charges (₹ / Acre) must be 0 or higher.' };
-      }
-      if (!Number.isFinite(g.appFeeEoi) || g.appFeeEoi < 0 || !Number.isFinite(g.appFeeMega) || g.appFeeMega < 0) {
-        return { ok: false, message: 'Application Fees must be valid non-negative amounts.' };
-      }
-
-      const slabs = g.rebateSlabs || [];
-      if (slabs.length === 0) {
-        return { ok: false, message: 'At least one progressive rebate slab is required.' };
+    function validateSlabsList(slabs) {
+      if (!Array.isArray(slabs) || slabs.length !== 4) {
+        return { ok: false, message: 'Exactly 4 progressive rebate slabs are required.' };
       }
       let prev = 0;
-      for (let i = 0; i < slabs.length; i++) {
-        const isLast = i === slabs.length - 1;
+      for (let i = 0; i < 4; i++) {
+        const isLast = i === 3;
         const pct = Number(slabs[i].rebatePct);
         if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
           return { ok: false, message: `Slab ${i + 1}: Rebate Percentage must be between 0% and 100%.` };
@@ -14873,8 +15119,77 @@
           prev = maxAc;
         }
       }
-
       return { ok: true, message: '' };
+    }
+
+    function validateGuidelinesDraft(draft) {
+      const tariffCheck = validateItParkTariffInputs();
+      if (!tariffCheck.ok) {
+        return tariffCheck;
+      }
+      const slabsCheck = validateProgressiveRebateInputs(draft?.globalPolicy?.rebateSlabs);
+      if (!slabsCheck.ok) {
+        return slabsCheck;
+      }
+      return { ok: true, message: '' };
+    }
+
+    function updateSelectedItParkTariff() {
+      const tariffCheck = validateItParkTariffInputs();
+      const tariffErrEl = document.getElementById('eg-tariff-validation-err');
+      const topErrEl = document.getElementById('eg-validation-err');
+
+      if (!tariffCheck.ok) {
+        if (tariffErrEl) {
+          tariffErrEl.textContent = tariffCheck.message;
+          tariffErrEl.classList.remove('hidden');
+        }
+        if (topErrEl) {
+          topErrEl.textContent = tariffCheck.message;
+          topErrEl.classList.remove('hidden');
+        }
+        showGlobalToast(tariffCheck.message, 'error');
+        return false;
+      }
+
+      if (tariffErrEl) tariffErrEl.classList.add('hidden');
+      if (topErrEl) topErrEl.classList.add('hidden');
+
+      const key = tariffCheck.campusKey;
+      const savedClone = JSON.parse(JSON.stringify(window.guidelinesMaster || getDefaultGuidelinesMaster()));
+      if (!savedClone.campuses[key]) {
+        savedClone.campuses[key] = { label: key, parkAliases: [key], guidelineRatePerAcre: 0, devRatePerAcre: 0, isConfigured: false };
+      }
+      savedClone.campuses[key].guidelineRatePerAcre = tariffCheck.guidelineRatePerAcre;
+      savedClone.campuses[key].devRatePerAcre = tariffCheck.devRatePerAcre;
+      savedClone.campuses[key].isConfigured = true;
+
+      savedClone.globalPolicy.maintenanceChargePerAcre = tariffCheck.maintenanceChargePerAcre;
+      savedClone.globalPolicy.appFeeEoi = tariffCheck.appFeeEoi;
+      savedClone.globalPolicy.appFeeMega = tariffCheck.appFeeMega;
+
+      const draftSlabs = window.egWorkingDraft?.globalPolicy?.rebateSlabs;
+      if (validateSlabsList(draftSlabs).ok) {
+        savedClone.globalPolicy.rebateSlabs = JSON.parse(JSON.stringify(draftSlabs));
+      }
+
+      savePersistedGuidelines(savedClone);
+      window.egSelectedCampusKey = key;
+      window.egWorkingDraft = JSON.parse(JSON.stringify(window.guidelinesMaster));
+      syncEgCampusCardFromDraft(key);
+      syncEgGlobalPolicyInputsFromDraft();
+      renderItParkTariffSummaryTable();
+      propagateSavedGuidelinesAcrossPortal();
+
+      const msg = `${key} tariff and fee details updated successfully.`;
+      const ban = document.getElementById('eg-success-banner');
+      const banTxt = document.getElementById('eg-success-banner-text');
+      if (ban && banTxt) {
+        banTxt.innerHTML = `<strong>&#10003; Updated:</strong> ${escapePlotHtml(msg)}`;
+        ban.classList.remove('hidden');
+      }
+      showGlobalToast(msg, 'success');
+      return true;
     }
 
     function syncAddPlotParkOptions() {
@@ -14934,10 +15249,15 @@
     function initEditGuidelinesView() {
       const src = window.guidelinesMaster || getDefaultGuidelinesMaster();
       window.egWorkingDraft = JSON.parse(JSON.stringify(src));
+      clearEgFieldHighlights();
+      clearEgSlabHighlights();
       document.getElementById('eg-validation-err')?.classList.add('hidden');
+      document.getElementById('eg-slabs-validation-err')?.classList.add('hidden');
+      document.getElementById('eg-tariff-validation-err')?.classList.add('hidden');
       syncEgCampusCardFromDraft(window.egSelectedCampusKey || 'IT Park Indore');
       syncEgGlobalPolicyInputsFromDraft();
       renderGuidelinesRebateTable();
+      renderItParkTariffSummaryTable();
     }
 
     function saveAndUpdateGuidelines() {
@@ -14945,37 +15265,39 @@
       const draft = ensureEgWorkingDraft();
       const check = validateGuidelinesDraft(draft);
       const errEl = document.getElementById('eg-validation-err');
+      const tariffErrEl = document.getElementById('eg-tariff-validation-err');
+      const slabErrEl = document.getElementById('eg-slabs-validation-err');
 
       if (!check.ok) {
         if (errEl) {
           errEl.textContent = check.message;
           errEl.classList.remove('hidden');
         }
+        if (tariffErrEl && check.invalidIds) {
+          tariffErrEl.textContent = check.message;
+          tariffErrEl.classList.remove('hidden');
+        }
+        if (slabErrEl && !check.invalidIds) {
+          slabErrEl.textContent = check.message;
+          slabErrEl.classList.remove('hidden');
+        }
         showGlobalToast(check.message, 'error');
         return;
       }
       if (errEl) errEl.classList.add('hidden');
+      if (tariffErrEl) tariffErrEl.classList.add('hidden');
+      if (slabErrEl) slabErrEl.classList.add('hidden');
 
       savePersistedGuidelines(draft);
       window.egWorkingDraft = JSON.parse(JSON.stringify(window.guidelinesMaster));
       syncEgCampusCardFromDraft(window.egSelectedCampusKey || 'IT Park Indore');
-
-      recalculateAllPlotsFromGuidelines();
-      if (typeof syncAddPlotParkOptions === 'function') syncAddPlotParkOptions();
-      if (typeof handleAddPlotParkOrSizeChange === 'function') handleAddPlotParkOrSizeChange();
-      if (typeof renderOicPlotTable === 'function') renderOicPlotTable();
-      if (typeof syncPlotsWithInvestorView === 'function') syncPlotsWithInvestorView();
-      if (typeof updateOicStats === 'function') updateOicStats();
-      if (typeof updateOicProcessStats === 'function') updateOicProcessStats();
-      if (typeof recalculateLoaSummary === 'function') recalculateLoaSummary();
-      if (typeof renderLoaLetterSheet === 'function' && window.currentLoaAppNo) {
-        const app = (window.oicLandApplications || []).find(a => a.appNo === window.currentLoaAppNo) || window.submittedApplicationsMap?.[window.currentLoaAppNo] || null;
-        if (app) renderLoaLetterSheet(app);
-      }
+      renderGuidelinesRebateTable();
+      renderItParkTariffSummaryTable();
+      propagateSavedGuidelinesAcrossPortal();
 
       const key = window.egSelectedCampusKey || 'IT Park Indore';
       const campusCfg = window.guidelinesMaster.campuses[key];
-      const msg = `Guidelines saved for ${key} (${campusCfg?.isConfigured ? 'Active / Configured' : 'Pending Tariff'}) and unified global rules. Existing plots updated.`;
+      const msg = `Guidelines saved for ${key} (${campusCfg?.isConfigured ? 'Active / Configured' : 'Pending Configuration'}) and unified global rules. Existing plots updated.`;
       const ban = document.getElementById('eg-success-banner');
       const banTxt = document.getElementById('eg-success-banner-text');
       if (ban && banTxt) {
@@ -14998,6 +15320,7 @@
 
       safeBoot('setDefaultEoiDates', () => setDefaultEoiDates());
       safeBoot('syncAddPlotParkOptions', () => syncAddPlotParkOptions());
+      safeBoot('renderItParkTariffSummaryTable', () => renderItParkTariffSummaryTable());
       safeBoot('renderOicPlotTable', () => renderOicPlotTable());
       safeBoot('syncPlotsWithInvestorView', () => syncPlotsWithInvestorView());
       safeBoot('updateOicStats', () => updateOicStats());
