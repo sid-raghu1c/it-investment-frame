@@ -7056,10 +7056,10 @@
                     </label>
                     <select id="eg-campus-select" onchange="handleEditGuidelinesCampusChange(this.value)"
                       style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:600;color:#0f172a;background:#ffffff;outline:none;">
-                      <option value="IT Park Bhopal">IT Park Bhopal</option>
-                      <option value="IT Park Jabalpur">IT Park Jabalpur</option>
-                      <option value="IT Park Indore" selected>IT Park Indore</option>
-                      <option value="IT Park Gwalior">IT Park Gwalior</option>
+                      <option value="IT Park Bhopal">IT Park Badwai, Bhopal</option>
+                      <option value="IT Park Jabalpur">IT Park Purva, Jabalpur</option>
+                      <option value="IT Park Indore" selected>IT Park Sinhasa, Indore</option>
+                      <option value="IT Park Gwalior">IT Park Ganga Malanpur, Gwalior</option>
                     </select>
                   </div>
 
@@ -15088,7 +15088,7 @@
       const saved = window.guidelinesMaster || getDefaultGuidelinesMaster();
       const g = saved.globalPolicy || {};
       const selectedKey = window.egSelectedCampusKey || document.getElementById('eg-campus-select')?.value || 'IT Park Indore';
-      const parkOrder = ['IT Park Bhopal', 'IT Park Jabalpur', 'IT Park Indore', 'IT Park Gwalior'];
+      const parkOrder = ['IT Park Bhopal', 'IT Park Jabalpur', 'IT Park Sihasa Indore', 'IT Park Ganga Malanpur, Gwalior'];
 
       tbody.innerHTML = parkOrder.map((parkKey, idx) => {
         const c = (saved.campuses && saved.campuses[parkKey]) || { label: parkKey, guidelineRatePerAcre: 0, devRatePerAcre: 0, isConfigured: false };
