@@ -6945,10 +6945,8 @@
               <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0;line-height:1.3;">
                 Edit Guidelines Calculation
               </h2>
-              <p style="font-size:12.5px;color:#475569;margin:4px 0 0 0;">
-                Configure IT Park tariff rates, statutory application fees, and unified progressive rebate slabs across
-                all campuses.
-              </p>
+
+
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <button type="button" onclick="switchView('oic-add-plot')"
@@ -6980,11 +6978,10 @@
             <div
               style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
               <div
-                style="background:#0f766e;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                style="background:#155b91;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
                 <div>
-                  <div style="font-size:13.5px;font-weight:700;">1. Progressive Rebate Slabs</div>
-                  <div style="font-size:11px;color:#ccfbf1;">Single shared progressive schedule applied uniformly across
-                    every campus</div>
+                  <div style="font-size:13.5px;font-weight:700;">1. Rebate Slabs</div>
+
                 </div>
                 <span
                   style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#f0fdfa;color:#115e59;border:1px solid #99f6e4;">
@@ -7017,10 +7014,7 @@
 
                 <div
                   style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:4px;border-top:1px solid #e2e8f0;">
-                  <span style="font-size:11px;color:#64748b;">
-                    Fixed 4-slab schedule across all IT Parks. Cumulative upper limits (Slabs 1–3) must be strictly
-                    ascending; Slab 4 covers remaining area (&infin;).
-                  </span>
+
                   <button type="button" id="btn-update-rebate-slabs" onclick="updateProgressiveRebateSlabs()"
                     style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:9px 22px;border-radius:5px;border:0;box-shadow:0 2px 6px rgba(66,103,178,0.28);cursor:pointer;">
                     Update
@@ -7036,8 +7030,7 @@
                 style="background:#3b5998;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
                 <div>
                   <div style="font-size:13.5px;font-weight:700;">2. IT Park Tariff &amp; Fees</div>
-                  <div style="font-size:11px;color:#dbeafe;">Campus-specific land &amp; development rates paired with
-                    global statutory fees</div>
+
                 </div>
                 <span id="eg-campus-status-badge"
                   class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"
@@ -7066,7 +7059,7 @@
                   <div>
                     <label for="eg-rate-per-acre"
                       style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                      Guideline Rate per Acre (&#8377;) <span style="color:#dc2626;">*</span>
+                      Land Premium Charges Per Acre (&#8377;) <span style="color:#dc2626;">*</span>
                     </label>
                     <input type="number" id="eg-rate-per-acre" min="0" step="1"
                       oninput="handleGuidelinesLiveInput('eg-rate-per-acre')"
@@ -7093,20 +7086,13 @@
                 <!-- Global Statutory Fees Divider & Fields -->
                 <div
                   style="border-top:1px dashed #cbd5e1;padding-top:14px;display:flex;flex-direction:column;gap:12px;">
-                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-                    <span style="font-size:12px;font-weight:700;color:#1e3a8a;">Global Fees &amp; Maintenance
-                      Charges</span>
-                    <span
-                      style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;">
-                      Global Policy Rules — Applies Uniformly Across All IT Parks
-                    </span>
-                  </div>
+
 
                   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">
                     <div>
                       <label for="eg-maint-per-acre"
                         style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                        Maintenance Charges (&#8377; / Acre) <span style="color:#dc2626;">*</span>
+                        Maintenance Charges per Acre (&#8377;) <span style="color:#dc2626;">*</span>
                       </label>
                       <input type="number" id="eg-maint-per-acre" min="0" step="1" value="0"
                         oninput="handleGuidelinesLiveInput('eg-maint-per-acre')"
@@ -7161,8 +7147,7 @@
                     <div>
                       <div style="font-size:12.5px;font-weight:800;color:#0f172a;">IT Park-Wise Tariff &amp; Fee Summary
                         Table</div>
-                      <div style="font-size:11px;color:#64748b;">Active saved rates currently reflected to investors
-                        across all MPSEDC IT Parks</div>
+
                     </div>
                     <span
                       style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#f8fafc;color:#334155;border:1px solid #cbd5e1;">
@@ -15087,11 +15072,20 @@
       if (!tbody) return;
       const saved = window.guidelinesMaster || getDefaultGuidelinesMaster();
       const g = saved.globalPolicy || {};
-      const selectedKey = window.egSelectedCampusKey || document.getElementById('eg-campus-select')?.value || 'IT Park Indore';
-      const parkOrder = ['IT Park Bhopal', 'IT Park Jabalpur', 'IT Park Sihasa Indore', 'IT Park Ganga Malanpur, Gwalior'];
+      const selEl = document.getElementById('eg-campus-select');
+      const selectedKey = resolveGuidelinesCampusKey(window.egSelectedCampusKey || selEl?.value || 'IT Park Indore');
+      const parkEntries = [
+        { key: 'IT Park Bhopal', defaultDisplay: 'IT Park Badwai, Bhopal' },
+        { key: 'IT Park Jabalpur', defaultDisplay: 'IT Park Purva, Jabalpur' },
+        { key: 'IT Park Indore', defaultDisplay: 'IT Park Sinhasa, Indore' },
+        { key: 'IT Park Gwalior', defaultDisplay: 'IT Park Ganga Malanpur, Gwalior' }
+      ];
 
-      tbody.innerHTML = parkOrder.map((parkKey, idx) => {
-        const c = (saved.campuses && saved.campuses[parkKey]) || { label: parkKey, guidelineRatePerAcre: 0, devRatePerAcre: 0, isConfigured: false };
+      tbody.innerHTML = parkEntries.map((entry, idx) => {
+        const parkKey = entry.key;
+        const c = (saved.campuses && saved.campuses[parkKey]) || { label: entry.defaultDisplay, guidelineRatePerAcre: 0, devRatePerAcre: 0, isConfigured: false };
+        const optMatch = selEl ? Array.from(selEl.options).find(o => o.value === parkKey) : null;
+        const displayName = optMatch ? optMatch.textContent.trim() : entry.defaultDisplay;
         const isSelected = parkKey === selectedKey;
         const isActive = Boolean(c.isConfigured && Number(c.guidelineRatePerAcre) > 0);
         const rowBg = isSelected ? '#eff6ff' : (idx % 2 === 0 ? '#ffffff' : '#f8fafc');
@@ -15101,7 +15095,7 @@
           <tr style="border-bottom:1px solid #e2e8f0;background:${rowBg};border-left:${leftBorder};transition:background 0.15s;">
             <td style="padding:9px 10px;text-align:center;font-weight:700;color:#475569;">${idx + 1}</td>
             <td style="padding:9px 10px;font-weight:700;color:#0f172a;white-space:nowrap;">
-              ${escapePlotHtml(c.label || parkKey)}
+              ${escapePlotHtml(displayName)}
               ${isSelected ? '<span style="margin-left:6px;font-size:10px;font-weight:700;color:#1d4ed8;background:#dbeafe;padding:1px 6px;border-radius:9999px;">Selected</span>' : ''}
             </td>
             <td style="padding:9px 10px;text-align:right;font-weight:700;font-family:monospace;color:${isActive ? '#0f172a' : '#94a3b8'};">${escapePlotHtml(formatInrWhole(c.guidelineRatePerAcre || 0))}</td>
