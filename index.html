@@ -106,34 +106,33 @@
           'IT Park Bhopal': {
             label: 'IT Park Bhopal',
             parkAliases: ['IT Park Badwai, Bhopal', 'IT Park Bhopal'],
-            guidelineRatePerHa: 16000000,
+            guidelineRatePerAcre: 6477733,
             devRatePerAcre: 2178000,
             isConfigured: true
           },
           'IT Park Jabalpur': {
             label: 'IT Park Jabalpur',
             parkAliases: ['IT Park Purva, Jabalpur', 'IT Park Jabalpur'],
-            guidelineRatePerHa: 22000000,
+            guidelineRatePerAcre: 8906883,
             devRatePerAcre: 2178000,
             isConfigured: true
           },
           'IT Park Indore': {
             label: 'IT Park Indore',
             parkAliases: ['Crystal IT Park, Indore', 'IT Park Sinhasa, Indore', 'IT Park Indore'],
-            guidelineRatePerHa: 40000000,
+            guidelineRatePerAcre: 16194332,
             devRatePerAcre: 3484800,
             isConfigured: true
           },
           'IT Park Gwalior': {
             label: 'IT Park Gwalior',
             parkAliases: ['IT Park Ganga Malanpur, Gwalior', 'IT Park Gwalior'],
-            guidelineRatePerHa: 0,
+            guidelineRatePerAcre: 0,
             devRatePerAcre: 0,
             isConfigured: false
           }
         },
         globalPolicy: {
-          acreConversionFactor: 2.47,
           leaseRentPct: 2.0,
           leaseRentGstPct: 18.0,
           advancePremiumPct: 25.0,
@@ -162,13 +161,18 @@
       Object.keys(def.campuses).forEach(key => {
         const d = def.campuses[key];
         const r = rawCampuses[key] || {};
-        const rateHa = Number.isFinite(Number(r.guidelineRatePerHa)) ? Math.max(0, Number(r.guidelineRatePerHa)) : d.guidelineRatePerHa;
-        const devAc = Number.isFinite(Number(r.devRatePerAcre)) ? Math.max(0, Number(r.devRatePerAcre)) : d.devRatePerAcre;
-        const cfg = typeof r.isConfigured === 'boolean' ? r.isConfigured : (rateHa > 0 ? true : d.isConfigured);
+        let rateAcre = d.guidelineRatePerAcre;
+        if (r.guidelineRatePerAcre !== undefined && r.guidelineRatePerAcre !== null && Number.isFinite(Number(r.guidelineRatePerAcre))) {
+          rateAcre = roundHalfUpRs(Math.max(0, Number(r.guidelineRatePerAcre)));
+        } else if (r.guidelineRatePerHa !== undefined && Number.isFinite(Number(r.guidelineRatePerHa))) {
+          rateAcre = Number(r.guidelineRatePerHa) > 0 ? roundHalfUpRs(Number(r.guidelineRatePerHa) / 2.47) : 0;
+        }
+        const devAc = Number.isFinite(Number(r.devRatePerAcre)) ? roundHalfUpRs(Math.max(0, Number(r.devRatePerAcre))) : d.devRatePerAcre;
+        const cfg = typeof r.isConfigured === 'boolean' ? r.isConfigured : (rateAcre > 0 ? true : d.isConfigured);
         out.campuses[key] = {
           label: d.label,
           parkAliases: d.parkAliases.slice(),
-          guidelineRatePerHa: rateHa,
+          guidelineRatePerAcre: rateAcre,
           devRatePerAcre: devAc,
           isConfigured: cfg
         };
@@ -179,11 +183,11 @@
         const n = Number(val);
         return (val !== '' && val !== null && val !== undefined && Number.isFinite(n) && n >= min) ? n : fb;
       };
-      out.globalPolicy.acreConversionFactor = numOr(rg.acreConversionFactor, def.globalPolicy.acreConversionFactor, 0.01);
-      out.globalPolicy.leaseRentPct = numOr(rg.leaseRentPct, def.globalPolicy.leaseRentPct, 0);
-      out.globalPolicy.leaseRentGstPct = numOr(rg.leaseRentGstPct, def.globalPolicy.leaseRentGstPct, 0);
-      out.globalPolicy.advancePremiumPct = numOr(rg.advancePremiumPct, def.globalPolicy.advancePremiumPct, 0);
-      out.globalPolicy.maintenanceChargePerAcre = numOr(rg.maintenanceChargePerAcre, def.globalPolicy.maintenanceChargePerAcre, 0);
+      // Statutory percentages remain fixed at standard policy constants (2% Lease, 18% GST, 25% EMD)
+      out.globalPolicy.leaseRentPct = def.globalPolicy.leaseRentPct;
+      out.globalPolicy.leaseRentGstPct = def.globalPolicy.leaseRentGstPct;
+      out.globalPolicy.advancePremiumPct = def.globalPolicy.advancePremiumPct;
+      out.globalPolicy.maintenanceChargePerAcre = roundHalfUpRs(numOr(rg.maintenanceChargePerAcre, def.globalPolicy.maintenanceChargePerAcre, 0));
       out.globalPolicy.appFeeEoi = roundHalfUpRs(numOr(rg.appFeeEoi, def.globalPolicy.appFeeEoi, 0));
       out.globalPolicy.appFeeMega = roundHalfUpRs(numOr(rg.appFeeMega, def.globalPolicy.appFeeMega, 0));
 
@@ -247,10 +251,8 @@
       const policy = params.overridePolicy ? { ...gm.globalPolicy, ...params.overridePolicy } : gm.globalPolicy;
 
       const acres = Math.max(0, Number(params.acres) || 0);
-      const convFactor = Math.max(0.01, Number(policy.acreConversionFactor) || 2.47);
-      const ratePerHa = Math.max(0, Number(campus.guidelineRatePerHa) || 0);
-      const devRatePerAcre = Math.max(0, Number(campus.devRatePerAcre) || 0);
-      const baseRatePerAcre = ratePerHa > 0 ? roundHalfUpRs(ratePerHa / convFactor) : 0;
+      const baseRatePerAcre = Math.max(0, roundHalfUpRs(Number(campus.guidelineRatePerAcre) || 0));
+      const devRatePerAcre = Math.max(0, roundHalfUpRs(Number(campus.devRatePerAcre) || 0));
       const grossLandCost = acres > 0 ? roundHalfUpRs(acres * baseRatePerAcre) : 0;
 
       const slabsDef = Array.isArray(policy.rebateSlabs) && policy.rebateSlabs.length > 0
@@ -321,8 +323,7 @@
         campusLabel: campus.label || campusKey,
         isConfigured: Boolean(campus.isConfigured),
         acres,
-        convFactor,
-        ratePerHa,
+        guidelineRatePerAcre: baseRatePerAcre,
         devRatePerAcre,
         baseRatePerAcre,
         grossLandCost,
@@ -6927,33 +6928,20 @@
 
       <!-- ========================================================================= -->
       <!-- VIEW 6D: OIC IT PARK - EDIT GUIDELINES CALCULATION (#view-oic-edit-guidelines) -->
-      <!-- Dynamic Campus Tariffs & Unified Global Policy / Rebate Engine (SRS v2.0) -->
+      <!-- Campus-Specific Tariffs, Global Fees & Unified Rebate Slabs               -->
       <!-- ========================================================================= -->
       <div id="view-oic-edit-guidelines" class="hidden flex-1"
         style="background:#dfe5ed;padding:24px 28px 40px;margin-top:0;">
-        <style>
-          .eg-layout-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
-            gap: 20px;
-            align-items: start;
-          }
-          @media (max-width: 1024px) {
-            .eg-layout-grid {
-              grid-template-columns: 1fr;
-            }
-          }
-        </style>
-        <div style="max-width:1360px;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
+        <div style="max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:18px;">
 
           <!-- Header Bar -->
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
             <div>
               <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0;line-height:1.3;">
-                Edit Guidelines Calculation (SRS v2.0)
+                Edit Guidelines Calculation
               </h2>
               <p style="font-size:12.5px;color:#475569;margin:4px 0 0 0;">
-                Configure campus-specific guideline tariffs alongside unified global policy rates and progressive rebate slabs across all IT Parks.
+                Configure IT Park tariff rates, statutory application fees, and unified progressive rebate slabs across all campuses.
               </p>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -6979,354 +6967,179 @@
             style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:11px 16px;font-size:12px;font-weight:600;color:#b91c1c;">
           </div>
 
-          <!-- Two-Column Main Workspace (65% Config Left / 35% Sticky Simulator Right) -->
-          <div class="eg-layout-grid">
+          <!-- Single-Column Full-Width Configuration Form -->
+          <div style="display:flex;flex-direction:column;gap:18px;">
 
-            <!-- LEFT COLUMN: Guideline Configuration Cards -->
-            <div style="display:flex;flex-direction:column;gap:18px;">
-
-              <!-- Card 1: Campus-Specific Tariff Configuration -->
+            <!-- Card 1: Merged IT Park Tariff & Fee Configuration -->
+            <div
+              style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
               <div
-                style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
-                <div
-                  style="background:#3b5998;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                  <div>
-                    <div style="font-size:13.5px;font-weight:700;">1. Campus-Specific Tariff Configuration</div>
-                    <div style="font-size:11px;color:#dbeafe;">Rates below apply strictly to the selected IT Park campus</div>
-                  </div>
-                  <span id="eg-campus-status-badge"
-                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"
-                    style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#dcfce7;color:#166534;border:1px solid #86efac;">
-                    Active / Configured
-                  </span>
+                style="background:#3b5998;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                <div>
+                  <div style="font-size:13.5px;font-weight:700;">1. IT Park Tariff &amp; Fee Configuration</div>
+                  <div style="font-size:11px;color:#dbeafe;">Campus-specific land &amp; development rates paired with global statutory fees</div>
                 </div>
-
-                <div style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:end;">
-                    <div>
-                      <label for="eg-campus-select"
-                        style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                        Select IT Park / Campus <span style="color:#dc2626;">*</span>
-                      </label>
-                      <select id="eg-campus-select" onchange="handleEditGuidelinesCampusChange(this.value)"
-                        style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:600;color:#0f172a;background:#ffffff;outline:none;">
-                        <option value="IT Park Bhopal">IT Park Bhopal</option>
-                        <option value="IT Park Jabalpur">IT Park Jabalpur</option>
-                        <option value="IT Park Indore" selected>IT Park Indore</option>
-                        <option value="IT Park Gwalior">IT Park Gwalior</option>
-                      </select>
-                    </div>
-
-                    <div
-                      style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:9px 12px;display:flex;flex-direction:column;gap:2px;">
-                      <span style="font-size:10.5px;font-weight:700;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.03em;">
-                        Derived Base Rate per Acre (ROUND_HALF_UP)
-                      </span>
-                      <span id="eg-base-rate-per-acre"
-                        style="font-size:14px;font-weight:800;font-family:monospace;color:#1e3a8a;">
-                        ₹ 1,61,94,332 / Acre
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
-                    <div>
-                      <label for="eg-rate-per-ha"
-                        style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                        Guideline Rate per Hectare (&#8377;) <span style="color:#dc2626;">*</span>
-                      </label>
-                      <input type="number" id="eg-rate-per-ha" min="0" step="1"
-                        oninput="handleGuidelinesLiveInput()"
-                        style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                      <div id="eg-rate-per-ha-hint" style="font-size:11px;color:#64748b;margin-top:3px;">
-                        e.g., 40000000 for ₹ 4.00 Cr / Ha
-                      </div>
-                    </div>
-
-                    <div>
-                      <label for="eg-dev-per-acre"
-                        style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                        Development Charges per Acre (&#8377;) <span style="color:#dc2626;">*</span>
-                      </label>
-                      <input type="number" id="eg-dev-per-acre" min="0" step="1"
-                        oninput="handleGuidelinesLiveInput()"
-                        style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                      <div id="eg-dev-per-acre-hint" style="font-size:11px;color:#64748b;margin-top:3px;">
-                        Infrastructure &amp; road development tariff / Acre
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <span id="eg-campus-status-badge"
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"
+                  style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#dcfce7;color:#166534;border:1px solid #86efac;">
+                  Active / Configured
+                </span>
               </div>
 
-              <!-- Card 2: Global Statutory Percentages & Fees (Shared Across All IT Parks) -->
-              <div
-                style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
-                <div
-                  style="background:#1e3a8a;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+              <div style="padding:18px 20px;display:flex;flex-direction:column;gap:16px;">
+                <!-- Campus Selector & Campus-Specific Rates -->
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">
                   <div>
-                    <div style="font-size:13.5px;font-weight:700;">2. Global Statutory Percentages &amp; Fees</div>
-                    <div style="font-size:11px;color:#dbeafe;">Applies uniformly regardless of which campus is selected above</div>
-                  </div>
-                  <span
-                    style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;">
-                    Global Policy Rules — Applies Uniformly Across All IT Parks
-                  </span>
-                </div>
-
-                <div style="padding:18px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;">
-                  <div>
-                    <label for="eg-conv-factor"
+                    <label for="eg-campus-select"
                       style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                      Hectare-to-Acre Conversion Constant <span style="color:#dc2626;">*</span>
+                      Select IT Park / Campus <span style="color:#dc2626;">*</span>
                     </label>
-                    <input type="number" id="eg-conv-factor" min="0.01" step="0.01" value="2.47"
+                    <select id="eg-campus-select" onchange="handleEditGuidelinesCampusChange(this.value)"
+                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:600;color:#0f172a;background:#ffffff;outline:none;">
+                      <option value="IT Park Bhopal">IT Park Bhopal</option>
+                      <option value="IT Park Jabalpur">IT Park Jabalpur</option>
+                      <option value="IT Park Indore" selected>IT Park Indore</option>
+                      <option value="IT Park Gwalior">IT Park Gwalior</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="eg-rate-per-acre"
+                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                      Guideline Rate per Acre (&#8377;) <span style="color:#dc2626;">*</span>
+                    </label>
+                    <input type="number" id="eg-rate-per-acre" min="0" step="1"
                       oninput="handleGuidelinesLiveInput()"
                       style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                    <span style="font-size:10.5px;color:#64748b;">1 Ha = conversion constant (Default 2.47)</span>
-                  </div>
-
-                  <div>
-                    <label for="eg-lease-pct"
-                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                      Annual Lease Rent Rate (%) <span style="color:#dc2626;">*</span>
-                    </label>
-                    <input type="number" id="eg-lease-pct" min="0" max="100" step="0.01" value="2.00"
-                      oninput="handleGuidelinesLiveInput()"
-                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                    <span style="font-size:10.5px;color:#64748b;">Default 2.00% of Net Land Premium p.a.</span>
-                  </div>
-
-                  <div>
-                    <label for="eg-lease-gst-pct"
-                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                      Lease Rent GST (%) for LOA <span style="color:#dc2626;">*</span>
-                    </label>
-                    <input type="number" id="eg-lease-gst-pct" min="0" max="100" step="0.01" value="18.00"
-                      oninput="handleGuidelinesLiveInput()"
-                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                    <span style="font-size:10.5px;color:#64748b;">Default 18.00% applied in Generate LOA</span>
-                  </div>
-
-                  <div>
-                    <label for="eg-emd-pct"
-                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                      Advance Land Premium / EMD (%) <span style="color:#dc2626;">*</span>
-                    </label>
-                    <input type="number" id="eg-emd-pct" min="0" max="100" step="0.01" value="25.00"
-                      oninput="handleGuidelinesLiveInput()"
-                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                    <span style="font-size:10.5px;color:#64748b;">Default 25.00% EMD &amp; LOA advance credit</span>
-                  </div>
-
-                  <div>
-                    <label for="eg-maint-per-acre"
-                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                      Maintenance Charges (&#8377; / Acre) <span style="color:#dc2626;">*</span>
-                    </label>
-                    <input type="number" id="eg-maint-per-acre" min="0" step="1" value="0"
-                      oninput="handleGuidelinesLiveInput()"
-                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                    <span style="font-size:10.5px;color:#64748b;">Annual common utility fee per Acre</span>
-                  </div>
-
-                  <div>
-                    <label for="eg-fee-eoi"
-                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                      EOI Application Fee (&#8377;) <span style="color:#dc2626;">*</span>
-                    </label>
-                    <input type="number" id="eg-fee-eoi" min="0" step="1" value="10000"
-                      oninput="handleGuidelinesLiveInput()"
-                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                    <span style="font-size:10.5px;color:#64748b;">Default ₹ 10,000 (Non-refundable)</span>
-                  </div>
-
-                  <div>
-                    <label for="eg-fee-mega"
-                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
-                      Mega Project Application Fee (&#8377;) <span style="color:#dc2626;">*</span>
-                    </label>
-                    <input type="number" id="eg-fee-mega" min="0" step="1" value="50000"
-                      oninput="handleGuidelinesLiveInput()"
-                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
-                    <span style="font-size:10.5px;color:#64748b;">Default ₹ 50,000 (Non-refundable)</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card 3: Unified Progressive Multi-Slab Concession Rebate Matrix -->
-              <div
-                style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
-                <div
-                  style="background:#0f766e;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                  <div>
-                    <div style="font-size:13.5px;font-weight:700;">3. Unified Progressive Multi-Slab Concession Rebate Matrix</div>
-                    <div style="font-size:11px;color:#ccfbf1;">Single shared progressive schedule applied uniformly across every campus</div>
-                  </div>
-                  <span
-                    style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#f0fdfa;color:#115e59;border:1px solid #99f6e4;">
-                    Shared Across All IT Parks (BR-03)
-                  </span>
-                </div>
-
-                <div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
-                  <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:6px;">
-                    <table style="width:100%;border-collapse:collapse;font-size:12px;">
-                      <thead>
-                        <tr style="background:#f8fafc;color:#334155;border-bottom:1px solid #e2e8f0;">
-                          <th style="padding:9px 10px;text-align:center;font-weight:700;">Slab #</th>
-                          <th style="padding:9px 10px;text-align:left;font-weight:700;">Plot Area Band (Acres)</th>
-                          <th style="padding:9px 10px;text-align:left;font-weight:700;">Max Cumulative Upper Limit (Acres)</th>
-                          <th style="padding:9px 10px;text-align:left;font-weight:700;">Rebate Percentage (%)</th>
-                          <th style="padding:9px 10px;text-align:center;font-weight:700;">Investor Pays (%)</th>
-                          <th style="padding:9px 10px;text-align:center;font-weight:700;">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody id="eg-rebate-slabs-tbody">
-                        <!-- Dynamically populated by renderGuidelinesRebateTable() -->
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                      <button type="button" id="btn-add-rebate-slab" onclick="addGuidelinesRebateSlab()"
-                        style="background:#0f766e;color:#ffffff;border:0;border-radius:5px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;">
-                        + Add Rebate Slab
-                      </button>
-                      <button type="button" id="btn-reset-srs-guidelines" onclick="resetGuidelinesToSrsDefault()"
-                        style="background:#ffffff;color:#334155;border:1px solid #cbd5e1;border-radius:5px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;">
-                        Reset to SRS Default
-                      </button>
+                    <div id="eg-rate-per-acre-hint" style="font-size:11px;color:#64748b;margin-top:3px;">
+                      Direct per-Acre guideline tariff for the selected IT Park
                     </div>
-                    <span style="font-size:11px;color:#64748b;">
-                      Cumulative upper limits must be strictly ascending; final slab covers all remaining area (&infin;).
+                  </div>
+
+                  <div>
+                    <label for="eg-dev-per-acre"
+                      style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                      Development Charges per Acre (&#8377;) <span style="color:#dc2626;">*</span>
+                    </label>
+                    <input type="number" id="eg-dev-per-acre" min="0" step="1"
+                      oninput="handleGuidelinesLiveInput()"
+                      style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
+                    <div id="eg-dev-per-acre-hint" style="font-size:11px;color:#64748b;margin-top:3px;">
+                      Infrastructure &amp; road development tariff / Acre
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Global Statutory Fees Divider & Fields -->
+                <div style="border-top:1px dashed #cbd5e1;padding-top:14px;display:flex;flex-direction:column;gap:12px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                    <span style="font-size:12px;font-weight:700;color:#1e3a8a;">Global Fees &amp; Maintenance Charges</span>
+                    <span
+                      style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;">
+                      Global Policy Rules — Applies Uniformly Across All IT Parks
                     </span>
                   </div>
+
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">
+                    <div>
+                      <label for="eg-maint-per-acre"
+                        style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                        Maintenance Charges (&#8377; / Acre) <span style="color:#dc2626;">*</span>
+                      </label>
+                      <input type="number" id="eg-maint-per-acre" min="0" step="1" value="0"
+                        oninput="handleGuidelinesLiveInput()"
+                        style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
+                      <span style="font-size:10.5px;color:#64748b;">Annual common utility fee per Acre</span>
+                    </div>
+
+                    <div>
+                      <label for="eg-fee-eoi"
+                        style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                        EOI Application Fee (&#8377;) <span style="color:#dc2626;">*</span>
+                      </label>
+                      <input type="number" id="eg-fee-eoi" min="0" step="1" value="10000"
+                        oninput="handleGuidelinesLiveInput()"
+                        style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
+                      <span style="font-size:10.5px;color:#64748b;">Default ₹ 10,000 (Non-refundable)</span>
+                    </div>
+
+                    <div>
+                      <label for="eg-fee-mega"
+                        style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
+                        Mega Project Application Fee (&#8377;) <span style="color:#dc2626;">*</span>
+                      </label>
+                      <input type="number" id="eg-fee-mega" min="0" step="1" value="50000"
+                        oninput="handleGuidelinesLiveInput()"
+                        style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:5px;padding:8px 10px;font-size:13px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
+                      <span style="font-size:10.5px;color:#64748b;">Default ₹ 50,000 (Non-refundable)</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              <!-- Bottom Action Bar -->
-              <div
-                style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
-                <div style="font-size:12px;color:#475569;">
-                  Saving commits changes to <b style="color:#0f172a;">window.guidelinesMaster</b>, persists in browser storage, and recalculates all Draft &amp; Live plots.
-                </div>
-                <button type="button" id="btn-save-guidelines" onclick="saveAndUpdateGuidelines()"
-                  style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:10px 24px;border-radius:5px;border:0;box-shadow:0 2px 8px rgba(66,103,178,0.3);cursor:pointer;">
-                  Save &amp; Update Guidelines
-                </button>
-              </div>
-
             </div>
 
-            <!-- RIGHT COLUMN: Sticky Live Calculation Preview Simulator -->
-            <div style="position:sticky;top:18px;">
+            <!-- Card 2: Unified Progressive Multi-Slab Concession Rebate Matrix -->
+            <div
+              style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
               <div
-                style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;box-shadow:0 4px 14px rgba(15,23,42,0.08);">
-                <div
-                  style="background:#0f172a;color:#ffffff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                  <div>
-                    <div style="font-size:13.5px;font-weight:700;">Live Calculation Preview</div>
-                    <div style="font-size:11px;color:#94a3b8;">Real-time BR-ROUND-01 Tariff Simulator</div>
+                style="background:#0f766e;color:#ffffff;padding:11px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                <div>
+                  <div style="font-size:13.5px;font-weight:700;">2. Unified Progressive Multi-Slab Concession Rebate Matrix</div>
+                  <div style="font-size:11px;color:#ccfbf1;">Single shared progressive schedule applied uniformly across every campus</div>
+                </div>
+                <span
+                  style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:11px;font-weight:700;background:#f0fdfa;color:#115e59;border:1px solid #99f6e4;">
+                  Shared Across All IT Parks
+                </span>
+              </div>
+
+              <div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
+                <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:6px;">
+                  <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                    <thead>
+                      <tr style="background:#f8fafc;color:#334155;border-bottom:1px solid #e2e8f0;">
+                        <th style="padding:9px 10px;text-align:center;font-weight:700;">Slab #</th>
+                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Plot Area Band (Acres)</th>
+                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Max Cumulative Upper Limit (Acres)</th>
+                        <th style="padding:9px 10px;text-align:left;font-weight:700;">Rebate Percentage (%)</th>
+                        <th style="padding:9px 10px;text-align:center;font-weight:700;">Investor Pays (%)</th>
+                        <th style="padding:9px 10px;text-align:center;font-weight:700;">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="eg-rebate-slabs-tbody">
+                      <!-- Dynamically populated by renderGuidelinesRebateTable() -->
+                    </tbody>
+                  </table>
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="btn-add-rebate-slab" onclick="addGuidelinesRebateSlab()"
+                      style="background:#0f766e;color:#ffffff;border:0;border-radius:5px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;">
+                      + Add Rebate Slab
+                    </button>
+                    <button type="button" id="btn-reset-default-guidelines" onclick="resetGuidelinesToDefault()"
+                      style="background:#ffffff;color:#334155;border:1px solid #cbd5e1;border-radius:5px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;">
+                      Reset to Default
+                    </button>
                   </div>
-                  <span id="eg-sim-campus-badge"
-                    style="background:#1e40af;color:#eff6ff;border:1px solid #3b82f6;border-radius:9999px;padding:3px 10px;font-size:11px;font-weight:700;">
-                    IT Park Indore
+                  <span style="font-size:11px;color:#64748b;">
+                    Cumulative upper limits must be strictly ascending; final slab covers all remaining area (&infin;).
                   </span>
                 </div>
-
-                <div style="padding:16px 18px;display:flex;flex-direction:column;gap:14px;">
-                  <!-- Simulator Controls -->
-                  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:10px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                      <label for="eg-sim-acres" style="font-size:12px;font-weight:700;color:#1e293b;">
-                        Simulate Plot Area (Acres)
-                      </label>
-                      <input type="number" id="eg-sim-acres" min="0.01" max="100" step="0.01" value="6.00"
-                        oninput="syncSimulatorAcresInput(this.value, 'num')"
-                        style="width:92px;border:1px solid #93c5fd;border-radius:4px;padding:5px 8px;font-size:12.5px;font-weight:800;font-family:monospace;text-align:right;color:#0f172a;background:#ffffff;outline:none;">
-                    </div>
-                    <input type="range" id="eg-sim-acres-slider" min="0.10" max="25.00" step="0.05" value="6.00"
-                      oninput="syncSimulatorAcresInput(this.value, 'slider')"
-                      style="width:100%;accent-color:#4267b2;cursor:pointer;">
-
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px dashed #cbd5e1;">
-                      <span style="font-size:11.5px;font-weight:700;color:#334155;">Allotment Track:</span>
-                      <div style="display:inline-flex;border:1px solid #cbd5e1;border-radius:5px;overflow:hidden;background:#ffffff;">
-                        <button type="button" id="eg-sim-track-eoi" onclick="setSimulatorTrack('EOI Allotment')"
-                          style="padding:5px 12px;font-size:11.5px;font-weight:700;border:0;cursor:pointer;background:#4267b2;color:#ffffff;">
-                          EOI
-                        </button>
-                        <button type="button" id="eg-sim-track-mega" onclick="setSimulatorTrack('Mega Project Allotment')"
-                          style="padding:5px 12px;font-size:11.5px;font-weight:700;border:0;cursor:pointer;background:#ffffff;color:#334155;">
-                          Mega Project
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Base Cost Summary -->
-                  <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
-                    <div style="display:flex;justify-content:space-between;color:#475569;">
-                      <span>Base Rate / Acre:</span>
-                      <b id="eg-sim-base-rate" style="font-family:monospace;color:#0f172a;">₹ 0</b>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;color:#475569;">
-                      <span>Gross Land Cost (Before Rebate):</span>
-                      <b id="eg-sim-gross-cost" style="font-family:monospace;color:#0f172a;">₹ 0</b>
-                    </div>
-                  </div>
-
-                  <!-- Slab-by-Slab Breakdown -->
-                  <div style="border-top:1px solid #e2e8f0;padding-top:10px;">
-                    <div style="font-size:11px;font-weight:800;color:#0f766e;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:6px;">
-                      Slab-by-Slab Rebate Breakdown
-                    </div>
-                    <div id="eg-sim-slab-breakdown" style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
-                    </div>
-                  </div>
-
-                  <!-- Totals Summary -->
-                  <div style="border-top:1px solid #cbd5e1;padding-top:10px;display:flex;flex-direction:column;gap:6px;font-size:12px;">
-                    <div style="display:flex;justify-content:space-between;color:#065f46;">
-                      <span style="font-weight:600;">Total Rebate Saved:</span>
-                      <b id="eg-sim-total-rebate" style="font-family:monospace;">- ₹ 0</b>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;color:#0f172a;">
-                      <span style="font-weight:700;">Net Payable Land Premium:</span>
-                      <b id="eg-sim-net-premium" style="font-family:monospace;">₹ 0</b>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;color:#475569;">
-                      <span>Development Charges:</span>
-                      <b id="eg-sim-dev-charges" style="font-family:monospace;color:#0f172a;">₹ 0</b>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;color:#475569;">
-                      <span id="eg-sim-lease-label">Annual Lease Rent (2%):</span>
-                      <b id="eg-sim-lease-rent" style="font-family:monospace;color:#0f172a;">₹ 0</b>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;color:#475569;">
-                      <span>Maintenance Charges:</span>
-                      <b id="eg-sim-maint-charges" style="font-family:monospace;color:#0f172a;">₹ 0</b>
-                    </div>
-                  </div>
-
-                  <div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:6px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-size:12.5px;font-weight:800;color:#1e3a8a;">Total Land Amount:</span>
-                    <b id="eg-sim-total-land" style="font-size:14px;font-weight:800;font-family:monospace;color:#1e3a8a;">₹ 0</b>
-                  </div>
-
-                  <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span style="font-size:12px;font-weight:800;color:#92400e;">Upfront Payable at Submission:</span>
-                      <b id="eg-sim-upfront-total" style="font-size:13.5px;font-weight:800;font-family:monospace;color:#78350f;">₹ 0</b>
-                    </div>
-                    <div id="eg-sim-upfront-detail" style="font-size:10.5px;color:#b45309;font-family:monospace;">
-                      EMD (25%): ₹ 0 + App Fee: ₹ 10,000
-                    </div>
-                  </div>
-                </div>
               </div>
+            </div>
+
+            <!-- Bottom Action Bar -->
+            <div
+              style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 8px rgba(15,23,42,0.05);">
+              <div style="font-size:12px;color:#475569;">
+                Saving updates <b style="color:#0f172a;">window.guidelinesMaster</b>, persists in browser storage, and recalculates all Draft &amp; Live plots.
+              </div>
+              <button type="button" id="btn-save-guidelines" onclick="saveAndUpdateGuidelines()"
+                style="background:#4267b2;color:#ffffff;font-size:13px;font-weight:700;padding:10px 24px;border-radius:5px;border:0;box-shadow:0 2px 8px rgba(66,103,178,0.3);cursor:pointer;">
+                Save &amp; Update Guidelines
+              </button>
             </div>
 
           </div>
@@ -12160,8 +11973,8 @@
       const weightedPayableFactor = weightedSum / (effectiveAcres || 1);
       const campusKey = typeof resolveGuidelinesCampusKey === 'function' ? resolveGuidelinesCampusKey(app?.itPark || '') : '';
       const campusCfg = campusKey ? window.guidelinesMaster?.campuses?.[campusKey] : null;
-      const defaultRatePerAcre = (campusCfg && campusCfg.guidelineRatePerHa > 0)
-        ? roundHalfUpRs(campusCfg.guidelineRatePerHa / (gp.acreConversionFactor || 2.47))
+      const defaultRatePerAcre = (campusCfg && campusCfg.guidelineRatePerAcre > 0)
+        ? roundHalfUpRs(campusCfg.guidelineRatePerAcre)
         : 80000000;
       const impliedRatePerAcre = netPayable > 0 && weightedPayableFactor > 0
         ? Math.round(netPayable / (effectiveAcres * weightedPayableFactor))
@@ -14799,11 +14612,10 @@
     }
 
     // =========================================================================
-    // OIC IT PARK - EDIT GUIDELINES CALCULATION & SIMULATOR (#view-oic-edit-guidelines)
+    // OIC IT PARK - EDIT GUIDELINES CALCULATION (#view-oic-edit-guidelines)
     // =========================================================================
     window.egWorkingDraft = null;
     window.egSelectedCampusKey = 'IT Park Indore';
-    window.egSimulatorTrack = 'EOI Allotment';
 
     function formatInrWhole(num) {
       const rounded = roundHalfUpRs(num);
@@ -14826,12 +14638,12 @@
 
       const selEl = document.getElementById('eg-campus-select');
       if (selEl) selEl.value = key;
-      const haEl = document.getElementById('eg-rate-per-ha');
-      if (haEl) haEl.value = c.guidelineRatePerHa ?? 0;
+      const acreEl = document.getElementById('eg-rate-per-acre');
+      if (acreEl) acreEl.value = c.guidelineRatePerAcre ?? 0;
       const devEl = document.getElementById('eg-dev-per-acre');
       if (devEl) devEl.value = c.devRatePerAcre ?? 0;
 
-      updateEgCampusStatusAndBaseRate();
+      updateEgCampusStatusBadge();
     }
 
     function syncEgGlobalPolicyInputsFromDraft() {
@@ -14841,10 +14653,6 @@
         const el = document.getElementById(id);
         if (el) el.value = v;
       };
-      setVal('eg-conv-factor', g.acreConversionFactor);
-      setVal('eg-lease-pct', g.leaseRentPct);
-      setVal('eg-lease-gst-pct', g.leaseRentGstPct);
-      setVal('eg-emd-pct', g.advancePremiumPct);
       setVal('eg-maint-per-acre', g.maintenanceChargePerAcre);
       setVal('eg-fee-eoi', g.appFeeEoi);
       setVal('eg-fee-mega', g.appFeeMega);
@@ -14855,11 +14663,11 @@
       const key = window.egSelectedCampusKey || document.getElementById('eg-campus-select')?.value || 'IT Park Indore';
       const campus = draft.campuses[key];
       if (campus) {
-        const haRaw = parseFloat(document.getElementById('eg-rate-per-ha')?.value);
+        const acreRaw = parseFloat(document.getElementById('eg-rate-per-acre')?.value);
         const devRaw = parseFloat(document.getElementById('eg-dev-per-acre')?.value);
-        campus.guidelineRatePerHa = Number.isFinite(haRaw) ? Math.max(0, haRaw) : 0;
-        campus.devRatePerAcre = Number.isFinite(devRaw) ? Math.max(0, devRaw) : 0;
-        campus.isConfigured = campus.guidelineRatePerHa > 0;
+        campus.guidelineRatePerAcre = Number.isFinite(acreRaw) ? roundHalfUpRs(Math.max(0, acreRaw)) : 0;
+        campus.devRatePerAcre = Number.isFinite(devRaw) ? roundHalfUpRs(Math.max(0, devRaw)) : 0;
+        campus.isConfigured = campus.guidelineRatePerAcre > 0;
       }
 
       const g = draft.globalPolicy;
@@ -14869,32 +14677,19 @@
         const n = parseFloat(raw);
         return Number.isFinite(n) ? n : fb;
       };
-      g.acreConversionFactor = readNum('eg-conv-factor', g.acreConversionFactor);
-      g.leaseRentPct = readNum('eg-lease-pct', g.leaseRentPct);
-      g.leaseRentGstPct = readNum('eg-lease-gst-pct', g.leaseRentGstPct);
-      g.advancePremiumPct = readNum('eg-emd-pct', g.advancePremiumPct);
-      g.maintenanceChargePerAcre = readNum('eg-maint-per-acre', g.maintenanceChargePerAcre);
-      g.appFeeEoi = readNum('eg-fee-eoi', g.appFeeEoi);
-      g.appFeeMega = readNum('eg-fee-mega', g.appFeeMega);
+      g.maintenanceChargePerAcre = roundHalfUpRs(Math.max(0, readNum('eg-maint-per-acre', g.maintenanceChargePerAcre)));
+      g.appFeeEoi = roundHalfUpRs(Math.max(0, readNum('eg-fee-eoi', g.appFeeEoi)));
+      g.appFeeMega = roundHalfUpRs(Math.max(0, readNum('eg-fee-mega', g.appFeeMega)));
     }
 
-    function updateEgCampusStatusAndBaseRate() {
+    function updateEgCampusStatusBadge() {
       const draft = ensureEgWorkingDraft();
       const key = window.egSelectedCampusKey || 'IT Park Indore';
-      const campus = draft.campuses[key] || { guidelineRatePerHa: 0, devRatePerAcre: 0, isConfigured: false };
-      const conv = Math.max(0.01, Number(draft.globalPolicy.acreConversionFactor) || 2.47);
-      const baseRate = campus.guidelineRatePerHa > 0 ? roundHalfUpRs(campus.guidelineRatePerHa / conv) : 0;
-
-      const baseEl = document.getElementById('eg-base-rate-per-acre');
-      if (baseEl) {
-        baseEl.textContent = campus.guidelineRatePerHa > 0
-          ? `${formatInrWhole(baseRate)} / Acre`
-          : '₹ 0 / Acre (Not Configured)';
-      }
+      const campus = draft.campuses[key] || { guidelineRatePerAcre: 0, devRatePerAcre: 0, isConfigured: false };
 
       const badge = document.getElementById('eg-campus-status-badge');
       if (badge) {
-        if (campus.guidelineRatePerHa > 0) {
+        if (campus.guidelineRatePerAcre > 0) {
           badge.textContent = 'Active / Configured';
           badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
           badge.style.background = '#dcfce7';
@@ -14908,9 +14703,6 @@
           badge.style.border = '1px solid #fcd34d';
         }
       }
-
-      const simBadge = document.getElementById('eg-sim-campus-badge');
-      if (simBadge) simBadge.textContent = key;
     }
 
     function getSlabBandLabel(slabs, idx) {
@@ -14979,7 +14771,6 @@
       const parsed = parseFloat(val);
       if (field === 'maxAcres') {
         slabs[idx].maxAcres = Number.isFinite(parsed) ? parsed : 0;
-        // Refresh band labels in-place without destroying input focus
         slabs.forEach((_, j) => {
           const bandCell = document.getElementById(`eg-slab-band-${j}`);
           if (bandCell) bandCell.textContent = getSlabBandLabel(slabs, j);
@@ -14991,8 +14782,6 @@
         const payEl = document.getElementById(`eg-slab-pay-${idx}`);
         if (payEl) payEl.textContent = `${Number.isInteger(payPct) ? payPct : payPct.toFixed(2)}%`;
       }
-
-      updateGuidelinesSimulator();
     }
 
     function addGuidelinesRebateSlab() {
@@ -15009,7 +14798,6 @@
         slabs.splice(slabs.length - 1, 0, { maxAcres: newMax, rebatePct: suggestedRebate });
       }
       renderGuidelinesRebateTable();
-      updateGuidelinesSimulator();
     }
 
     function removeGuidelinesRebateSlab(idx) {
@@ -15019,14 +14807,12 @@
       slabs.splice(idx, 1);
       slabs[slabs.length - 1].maxAcres = null;
       renderGuidelinesRebateTable();
-      updateGuidelinesSimulator();
     }
 
-    function resetGuidelinesToSrsDefault() {
+    function resetGuidelinesToDefault() {
       const def = getDefaultGuidelinesMaster();
       const draft = ensureEgWorkingDraft();
       draft.globalPolicy = JSON.parse(JSON.stringify(def.globalPolicy));
-      // Also reset currently selected campus back to SRS default if desired, or keep campus defaults clean
       const curKey = window.egSelectedCampusKey || 'IT Park Indore';
       if (def.campuses[curKey]) {
         draft.campuses[curKey] = JSON.parse(JSON.stringify(def.campuses[curKey]));
@@ -15034,101 +14820,20 @@
       syncEgCampusCardFromDraft(curKey);
       syncEgGlobalPolicyInputsFromDraft();
       renderGuidelinesRebateTable();
-      updateGuidelinesSimulator();
       document.getElementById('eg-validation-err')?.classList.add('hidden');
-      showGlobalToast('Form reset to SRS v2.0 defaults. Click "Save & Update Guidelines" to persist & propagate.', 'info');
+      showGlobalToast('Form reset to default guidelines. Click "Save & Update Guidelines" to apply.', 'info');
     }
+    window.resetGuidelinesToSrsDefault = resetGuidelinesToDefault;
 
     function handleEditGuidelinesCampusChange(newCampusKey) {
-      // Save edits currently in Card 1 / Card 2 into draft before switching campus
       readEgCurrentInputsIntoDraft();
       syncEgCampusCardFromDraft(newCampusKey);
-      updateGuidelinesSimulator();
     }
 
     function handleGuidelinesLiveInput() {
       document.getElementById('eg-validation-err')?.classList.add('hidden');
       readEgCurrentInputsIntoDraft();
-      updateEgCampusStatusAndBaseRate();
-      updateGuidelinesSimulator();
-    }
-
-    function syncSimulatorAcresInput(val, source) {
-      const numEl = document.getElementById('eg-sim-acres');
-      const sliderEl = document.getElementById('eg-sim-acres-slider');
-      const n = parseFloat(val);
-      if (source === 'slider' && numEl) {
-        numEl.value = Number.isFinite(n) ? n.toFixed(2) : '6.00';
-      } else if (source === 'num' && sliderEl && Number.isFinite(n)) {
-        sliderEl.value = Math.min(25, Math.max(0.1, n));
-      }
-      updateGuidelinesSimulator();
-    }
-
-    function setSimulatorTrack(track) {
-      window.egSimulatorTrack = track || 'EOI Allotment';
-      const isMega = window.egSimulatorTrack.toLowerCase().includes('mega');
-      const eoiBtn = document.getElementById('eg-sim-track-eoi');
-      const megaBtn = document.getElementById('eg-sim-track-mega');
-      if (eoiBtn) {
-        eoiBtn.style.background = isMega ? '#ffffff' : '#4267b2';
-        eoiBtn.style.color = isMega ? '#334155' : '#ffffff';
-      }
-      if (megaBtn) {
-        megaBtn.style.background = isMega ? '#6b21a8' : '#ffffff';
-        megaBtn.style.color = isMega ? '#ffffff' : '#334155';
-      }
-      updateGuidelinesSimulator();
-    }
-
-    function updateGuidelinesSimulator() {
-      const draft = ensureEgWorkingDraft();
-      const key = window.egSelectedCampusKey || 'IT Park Indore';
-      const campus = draft.campuses[key] || draft.campuses['IT Park Indore'];
-      const acresVal = Math.max(0.01, parseFloat(document.getElementById('eg-sim-acres')?.value) || 6.00);
-
-      const sim = computeGuidelinesValuation({
-        campusKey: key,
-        acres: acresVal,
-        allotmentType: window.egSimulatorTrack,
-        overrideCampus: campus,
-        overridePolicy: draft.globalPolicy
-      });
-
-      const setTxt = (id, txt) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = txt;
-      };
-      setTxt('eg-sim-campus-badge', key);
-      setTxt('eg-sim-base-rate', `${formatInrWhole(sim.baseRatePerAcre)} / Acre`);
-      setTxt('eg-sim-gross-cost', formatInrWhole(sim.grossLandCost));
-      setTxt('eg-sim-total-rebate', `- ${formatInrWhole(sim.totalRebateAmt)}`);
-      setTxt('eg-sim-net-premium', formatInrWhole(sim.netLandPremium));
-      setTxt('eg-sim-dev-charges', formatInrWhole(sim.devCharges));
-      setTxt('eg-sim-lease-label', `Annual Lease Rent (${sim.leaseRentPct}%):`);
-      setTxt('eg-sim-lease-rent', formatInrWhole(sim.leaseRent));
-      setTxt('eg-sim-maint-charges', formatInrWhole(sim.maintCharges));
-      setTxt('eg-sim-total-land', formatInrWhole(sim.totalLandAmount));
-      setTxt('eg-sim-upfront-total', formatInrWhole(sim.upfrontPayable));
-      setTxt('eg-sim-upfront-detail', `EMD (${sim.advancePct}%): ${formatInrWhole(sim.advanceEmd)} + App Fee: ${formatInrWhole(sim.appFee)}`);
-
-      const slabsWrap = document.getElementById('eg-sim-slab-breakdown');
-      if (slabsWrap) {
-        slabsWrap.innerHTML = sim.slabBreakdown.map(s => `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border-radius:4px;background:${s.active ? '#f0fdfa' : '#f8fafc'};border:1px solid ${s.active ? '#99f6e4' : '#e2e8f0'};color:${s.active ? '#0f172a' : '#94a3b8'};">
-            <div>
-              <div style="font-weight:700;">Slab ${s.slabNo} (${escapePlotHtml(s.bandLabel)})</div>
-              <div style="font-size:10.5px;color:${s.active ? '#0f766e' : '#94a3b8'};">
-                ${s.bandAcres.toFixed(2)} Ac &bull; ${s.rebatePct}% Rebate (Pay ${s.payPct}%)
-              </div>
-            </div>
-            <div style="text-align:right;font-family:monospace;">
-              <div style="font-weight:700;">${formatInrWhole(s.slabPayable)}</div>
-              <div style="font-size:10px;color:#059669;">-${formatInrWhole(s.slabRebate)}</div>
-            </div>
-          </div>
-        `).join('');
-      }
+      updateEgCampusStatusBadge();
     }
 
     function validateGuidelinesDraft(draft) {
@@ -15136,23 +14841,11 @@
       const campus = draft.campuses[key];
       const g = draft.globalPolicy;
 
-      if (!campus || !Number.isFinite(campus.guidelineRatePerHa) || campus.guidelineRatePerHa < 0) {
-        return { ok: false, message: 'Guideline Rate per Hectare must be a valid non-negative number.' };
+      if (!campus || !Number.isFinite(campus.guidelineRatePerAcre) || campus.guidelineRatePerAcre < 0) {
+        return { ok: false, message: 'Guideline Rate per Acre must be a valid non-negative number.' };
       }
       if (!Number.isFinite(campus.devRatePerAcre) || campus.devRatePerAcre < 0) {
         return { ok: false, message: 'Development Charges per Acre must be a valid non-negative number.' };
-      }
-      if (!Number.isFinite(g.acreConversionFactor) || g.acreConversionFactor <= 0) {
-        return { ok: false, message: 'Hectare-to-Acre Conversion Constant must be greater than 0.' };
-      }
-      if (!Number.isFinite(g.leaseRentPct) || g.leaseRentPct < 0 || g.leaseRentPct > 100) {
-        return { ok: false, message: 'Annual Lease Rent Rate (%) must be between 0 and 100.' };
-      }
-      if (!Number.isFinite(g.leaseRentGstPct) || g.leaseRentGstPct < 0 || g.leaseRentGstPct > 100) {
-        return { ok: false, message: 'Lease Rent GST (%) must be between 0 and 100.' };
-      }
-      if (!Number.isFinite(g.advancePremiumPct) || g.advancePremiumPct < 0 || g.advancePremiumPct > 100) {
-        return { ok: false, message: 'Advance Land Premium / EMD (%) must be between 0 and 100.' };
       }
       if (!Number.isFinite(g.maintenanceChargePerAcre) || g.maintenanceChargePerAcre < 0) {
         return { ok: false, message: 'Maintenance Charges (₹ / Acre) must be 0 or higher.' };
@@ -15206,7 +14899,6 @@
         }
       });
 
-      // Also keep Fee & Lease hints synced with globalPolicy
       const leaseHint = document.getElementById('add-plot-lease-hint');
       if (leaseHint) leaseHint.textContent = `Annual lease rent (${gm.globalPolicy.leaseRentPct}% of Land premium)`;
       const advLabel = document.getElementById('add-plot-advance-label');
@@ -15246,7 +14938,6 @@
       syncEgCampusCardFromDraft(window.egSelectedCampusKey || 'IT Park Indore');
       syncEgGlobalPolicyInputsFromDraft();
       renderGuidelinesRebateTable();
-      updateGuidelinesSimulator();
     }
 
     function saveAndUpdateGuidelines() {
@@ -15269,7 +14960,6 @@
       window.egWorkingDraft = JSON.parse(JSON.stringify(window.guidelinesMaster));
       syncEgCampusCardFromDraft(window.egSelectedCampusKey || 'IT Park Indore');
 
-      // Recalculate existing Draft & Published plots & propagate live across every module
       recalculateAllPlotsFromGuidelines();
       if (typeof syncAddPlotParkOptions === 'function') syncAddPlotParkOptions();
       if (typeof handleAddPlotParkOrSizeChange === 'function') handleAddPlotParkOrSizeChange();
@@ -15285,14 +14975,13 @@
 
       const key = window.egSelectedCampusKey || 'IT Park Indore';
       const campusCfg = window.guidelinesMaster.campuses[key];
-      const msg = `Guidelines saved for ${key} (${campusCfg?.isConfigured ? 'Active / Configured' : 'Pending Tariff'}) & unified global policy. Existing plots recalculated.`;
+      const msg = `Guidelines saved for ${key} (${campusCfg?.isConfigured ? 'Active / Configured' : 'Pending Tariff'}) and unified global rules. Existing plots updated.`;
       const ban = document.getElementById('eg-success-banner');
       const banTxt = document.getElementById('eg-success-banner-text');
       if (ban && banTxt) {
         banTxt.innerHTML = `<strong>&#10003; Guidelines Updated &amp; Propagated:</strong> ${escapePlotHtml(msg)}`;
         ban.classList.remove('hidden');
       }
-      updateGuidelinesSimulator();
       showGlobalToast(msg, 'success');
     }
 
@@ -15880,7 +15569,6 @@
         <div class="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <span class="text-[10px] uppercase font-bold text-slate-400 block">Applicant Organization</span>
-            ... [truncated for diff preview]
             <span class="font-bold text-slate-800 text-xs" id="modal-review-applicant-name">Apex Precision
               Engineering
               Works Pvt Ltd</span>
@@ -15922,7 +15610,6 @@
           <span>✏️</span>
           <span>Edit Details</span>
         </button>
-        ... [truncated for diff preview]
         <button type="button" id="modal-confirm-dsc-btn" onclick="confirmDscAndFinalSubmit()"
           class="px-6 py-2.5 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition shadow-md hover:shadow-lg cursor-pointer flex items-center gap-2">
           <span>🔏</span>
