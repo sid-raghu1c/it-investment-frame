@@ -9,11 +9,46 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     function formatAcres(n) {
-      const num = parseFloat(n);
-      if (isNaN(num)) return "-";
-      const formatted = num.toFixed(2);
-      return `${formatted} ${num <= 1.0 ? 'Acre' : 'Acres'}`;
+      const num = Math.round(parseFloat(n));
+      if (!Number.isFinite(num)) return "-";
+      return `${num} ${num === 1 ? 'Acre' : 'Acres'}`;
     }
+
+    // Global whole-integer enforcement across numeric inputs (excludes decimal-enabled Section 1 rebate slab fields)
+    (function setupGlobalIntegerInputGuard() {
+      const isIntegerField = (el) => {
+        if (!el || el.tagName !== 'INPUT') return false;
+        if (el.getAttribute('data-allow-decimal') === 'true' ||
+            (el.id && (el.id.startsWith('eg-slab-max-') || el.id.startsWith('eg-slab-rebate-')))) {
+          return false;
+        }
+        return el.type === 'number' || el.getAttribute('data-integer-only') === 'true';
+      };
+
+      document.addEventListener('keydown', (e) => {
+        if (!isIntegerField(e.target)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === '.' || e.key === ',' || e.key === 'e' || e.key === 'E' || e.key === '+') {
+          e.preventDefault();
+        }
+      }, true);
+
+      document.addEventListener('input', (e) => {
+        const el = e.target;
+        if (!isIntegerField(el)) return;
+        const raw = String(el.value || '');
+        if (!raw) return;
+        if (raw.includes('.') || /[^0-9]/.test(raw)) {
+          const parsed = parseFloat(raw.replace(/,/g, ''));
+          if (e.inputType && e.inputType.startsWith('insertFromPaste') && Number.isFinite(parsed)) {
+            el.value = String(Math.round(Math.max(0, parsed)));
+          } else {
+            const digitsOnly = raw.replace(/[^0-9]/g, '');
+            el.value = digitsOnly;
+          }
+        }
+      }, true);
+    })();
 
     function handleAuthPhotoChange(input) {
       if (!input || !input.files || input.files.length === 0) return;
@@ -192,14 +227,20 @@
       out.globalPolicy.appFeeMega = roundHalfUpRs(numOr(rg.appFeeMega, def.globalPolicy.appFeeMega, 0));
 
       if (Array.isArray(rg.rebateSlabs) && rg.rebateSlabs.length === 4) {
+        let prevMax = 0;
         const cleanedSlabs = rg.rebateSlabs.map((s, idx) => {
           const isLast = idx === 3;
           const fallbackMax = def.globalPolicy.rebateSlabs[idx]?.maxAcres ?? null;
-          const pct = Math.min(100, Math.max(0, Number(s?.rebatePct ?? 0)));
-          const maxRaw = (isLast || s?.maxAcres === null || s?.maxAcres === undefined || s?.maxAcres === '')
-            ? null
-            : Math.max(0.01, Number(s.maxAcres) || fallbackMax || 0.5);
-          return { maxAcres: isLast ? null : maxRaw, rebatePct: Number.isFinite(pct) ? pct : 0 };
+          const rawPct = parseFloat(s?.rebatePct ?? 0);
+          const pct = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, Number(rawPct.toFixed(2)))) : 0;
+          if (isLast) {
+            return { maxAcres: null, rebatePct: pct };
+          }
+          const rawNum = parseFloat(s?.maxAcres);
+          const candidateMax = Number.isFinite(rawNum) && rawNum > 0 ? Number(rawNum.toFixed(2)) : fallbackMax;
+          const finalMax = candidateMax > prevMax ? candidateMax : Number((prevMax + 0.5).toFixed(2));
+          prevMax = finalMax;
+          return { maxAcres: finalMax, rebatePct: pct };
         });
         out.globalPolicy.rebateSlabs = cleanedSlabs;
       }
@@ -211,7 +252,18 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.GUIDELINES);
         if (!raw) return getDefaultGuidelinesMaster();
-        return sanitizeGuidelinesMaster(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        if (!localStorage.getItem('mpsedc_slab_decimals_restored_v1') &&
+            Array.isArray(parsed?.globalPolicy?.rebateSlabs) &&
+            parsed.globalPolicy.rebateSlabs.length === 4 &&
+            parsed.globalPolicy.rebateSlabs[0]?.maxAcres === 1 &&
+            parsed.globalPolicy.rebateSlabs[1]?.maxAcres === 2 &&
+            parsed.globalPolicy.rebateSlabs[2]?.maxAcres === 5) {
+          parsed.globalPolicy.rebateSlabs = getDefaultGuidelinesMaster().globalPolicy.rebateSlabs;
+          localStorage.setItem('mpsedc_slab_decimals_restored_v1', '1');
+          localStorage.setItem(STORAGE_KEYS.GUIDELINES, JSON.stringify(sanitizeGuidelinesMaster(parsed)));
+        }
+        return sanitizeGuidelinesMaster(parsed);
       } catch (e) {
         return getDefaultGuidelinesMaster();
       }
@@ -1530,14 +1582,14 @@
       if (elFunds) elFunds.textContent = projFunds;
 
       // 4. Section 3 Tariffs & Outlays
-      const landPrem = document.getElementById('plot-land-prem-display')?.textContent?.trim() || '₹ 24,500,000.00';
-      const rebateVal = document.getElementById('plot-rebate-display')?.textContent?.trim() || '₹ 0.00';
+      const landPrem = document.getElementById('plot-land-prem-display')?.textContent?.trim() || '₹ 24,500,000';
+      const rebateVal = document.getElementById('plot-rebate-display')?.textContent?.trim() || '₹ 0';
       const costLandEl = document.getElementById('cost-land');
-      const netPrem = costLandEl?.value ? `₹ ${parseFloat(costLandEl.value).toLocaleString('en-IN')}.00` : landPrem;
-      const advPrem = document.getElementById('plot-advance-prem-display')?.textContent?.trim() || '₹ 6,125,000.00';
-      const devCharges = document.getElementById('plot-dev-charges-display')?.textContent?.trim() || '₹ 7,000,000.00';
-      const leaseRent = document.getElementById('plot-lease-rent-display')?.textContent?.trim() || '₹ 245,000.00';
-      const secDeposit = document.getElementById('plot-security-dep-display')?.textContent?.trim() || '₹ 490,000.00';
+      const netPrem = costLandEl?.value ? `₹ ${Math.round(parseFloat(costLandEl.value.replace(/[^0-9.-]+/g, '')) || 0).toLocaleString('en-IN')}` : landPrem;
+      const advPrem = document.getElementById('plot-advance-prem-display')?.textContent?.trim() || '₹ 6,125,000';
+      const devCharges = document.getElementById('plot-dev-charges-display')?.textContent?.trim() || '₹ 7,000,000';
+      const leaseRent = document.getElementById('plot-lease-rent-display')?.textContent?.trim() || '₹ 245,000';
+      const secDeposit = document.getElementById('plot-security-dep-display')?.textContent?.trim() || '₹ 490,000';
 
       const elLandPrem = document.getElementById('preview-land-prem');
       if (elLandPrem) elLandPrem.textContent = landPrem;
@@ -1557,14 +1609,15 @@
       // Capital Outlay values
       const fmtPreviewCost = (id, fb) => {
         const val = document.getElementById(id)?.value;
-        return val ? `₹ ${parseFloat(val).toLocaleString('en-IN')}.00` : fb;
+        const n = parseFloat(String(val || '').replace(/[^0-9.-]+/g, ''));
+        return (val && Number.isFinite(n)) ? `₹ ${Math.round(n).toLocaleString('en-IN')}` : fb;
       };
       const costLand = fmtPreviewCost('cost-land', netPrem);
-      const costDev = fmtPreviewCost('cost-dev', '₹ 2,500,000.00');
-      const costBuilding = fmtPreviewCost('cost-building', '₹ 45,000,000.00');
-      const costMachinery = fmtPreviewCost('cost-machinery', '₹ 18,000,000.00');
-      const costContingency = fmtPreviewCost('cost-contingency', '₹ 2,000,000.00');
-      const totalCost = document.getElementById('total-project-cost-display')?.textContent?.trim() || '₹ 92,000,000.00';
+      const costDev = fmtPreviewCost('cost-dev', '₹ 2,500,000');
+      const costBuilding = fmtPreviewCost('cost-building', '₹ 45,000,000');
+      const costMachinery = fmtPreviewCost('cost-machinery', '₹ 18,000,000');
+      const costContingency = fmtPreviewCost('cost-contingency', '₹ 2,000,000');
+      const totalCost = document.getElementById('total-project-cost-display')?.textContent?.trim() || '₹ 92,000,000';
 
       const elCostLand = document.getElementById('preview-cost-land');
       if (elCostLand) elCostLand.textContent = costLand;
@@ -1580,9 +1633,9 @@
       if (elTotalCost) elTotalCost.textContent = totalCost;
 
       // Financing values
-      const finEquity = fmtPreviewCost('fin-equity', '₹ 55,000,000.00');
-      const finLoan = fmtPreviewCost('fin-loan', '₹ 32,000,000.00');
-      const finOther = fmtPreviewCost('fin-other', '₹ 5,000,000.00');
+      const finEquity = fmtPreviewCost('fin-equity', '₹ 55,000,000');
+      const finLoan = fmtPreviewCost('fin-loan', '₹ 32,000,000');
+      const finOther = fmtPreviewCost('fin-other', '₹ 5,000,000');
       const totalFin = document.getElementById('total-means-finance-display')?.textContent?.trim() || totalCost;
 
       const elFinEq = document.getElementById('preview-fin-equity');
@@ -1638,7 +1691,7 @@
       renderPreviewDocChecklist();
 
       // 6. Upfront Banner & Calculated Sum (EXACT DISPLAY FORMAT)
-      const upfrontRaw = document.getElementById('plot-app-plus-advance-display')?.textContent?.trim() || '₹ 6,135,000.00';
+      const upfrontRaw = document.getElementById('plot-app-plus-advance-display')?.textContent?.trim() || '₹ 6,135,000';
       const cleanSum = upfrontRaw.replace(/^[₹\s]+/, '').trim() || '3,22,500';
 
       const elUpfrontAmount = document.getElementById('preview-upfront-amount');
@@ -2078,7 +2131,7 @@
       const authName = document.getElementById('auth-name')?.value?.trim() || targetApp.signatory || 'Authorized Signatory';
       const cinStr = document.getElementById('applicant-cin')?.value?.trim() || targetApp.cin || '—';
       const appCat = document.getElementById('applicant-category')?.value || 'unit';
-      const costStr = document.getElementById('total-project-cost-display')?.textContent?.trim() || targetApp.totalCost || '₹ 0.00';
+      const costStr = document.getElementById('total-project-cost-display')?.textContent?.trim() || targetApp.totalCost || '₹ 0';
       const headcountStr = document.getElementById('proj-manpower')?.value?.trim() || targetApp.headcount || '—';
       const regAddrFull = [
         getFieldVal('applicant-reg-address', ''),
@@ -2139,7 +2192,7 @@
         const itParkStr = document.getElementById('plot-area-display')?.textContent?.trim() || 'Crystal IT Park, Indore';
         const landTypeStr = currentSelectedPlot?.landType || document.getElementById('plot-land-type-display')?.textContent?.trim() || 'EOI Allotment';
         const projectTypeStr = `${itParkStr} (${plotNoStr})`;
-        const upfrontStr = document.getElementById('plot-app-plus-advance-display')?.textContent?.trim() || '₹ 6,135,000.00';
+        const upfrontStr = document.getElementById('plot-app-plus-advance-display')?.textContent?.trim() || '₹ 6,135,000';
 
         const oicDateStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
         let hrs12 = now.getHours();
@@ -2153,7 +2206,7 @@
           plotNo: plotNoStr,
           itPark: itParkStr,
           plotDisplay: `${plotNoStr} • ${itParkStr}`,
-          plotSizeAcres: document.getElementById('plot-sqm-display')?.textContent?.trim() || '0.80 Acre',
+          plotSizeAcres: document.getElementById('plot-sqm-display')?.textContent?.trim() || '1 Acre',
           plotSizeSqFt: currentSelectedPlot?.sizeSqFt ? `${Number(currentSelectedPlot.sizeSqFt).toLocaleString('en-IN')} Sq.Ft.` : '34,848 Sq.Ft.',
           purpose: document.getElementById('plot-purpose-display')?.textContent?.replace(/^Purpose:\s*/i, '')?.trim() || 'IT/ITeS/ESDM/Data Centre/Edge Data Centre',
           applicationType: landTypeStr,
@@ -2168,13 +2221,13 @@
           stage: 'initial_scrutiny',
           bidCount: 'single',
           upfrontLiability: upfrontStr,
-          landPremium: document.getElementById('plot-premium-display')?.textContent?.trim() || '₹ 2,45,00,000.00',
-          devCharges: document.getElementById('plot-dev-display')?.textContent?.trim() || '₹ 70,00,000.00',
-          maintCharges: document.getElementById('plot-maint-display')?.textContent?.trim() || '₹ 5,00,000.00',
-          leaseRent: document.getElementById('plot-lease-display')?.textContent?.trim() || '₹ 3,50,000.00',
-          totalLandAmount: document.getElementById('plot-total-land-amount-display')?.textContent?.trim() || '₹ 3,23,50,000.00',
-          appFee: document.getElementById('plot-app-charges-display')?.textContent?.trim() || (landTypeStr.includes('Mega') ? '₹ 50,000.00' : '₹ 10,000.00'),
-          advanceEmd: document.getElementById('plot-advance-display')?.textContent?.trim() || '₹ 61,25,000.00',
+          landPremium: document.getElementById('plot-premium-display')?.textContent?.trim() || '₹ 2,45,00,000',
+          devCharges: document.getElementById('plot-dev-display')?.textContent?.trim() || '₹ 70,00,000',
+          maintCharges: document.getElementById('plot-maint-display')?.textContent?.trim() || '₹ 5,00,000',
+          leaseRent: document.getElementById('plot-lease-display')?.textContent?.trim() || '₹ 3,50,000',
+          totalLandAmount: document.getElementById('plot-total-land-amount-display')?.textContent?.trim() || '₹ 3,23,50,000',
+          appFee: document.getElementById('plot-app-charges-display')?.textContent?.trim() || (landTypeStr.includes('Mega') ? '₹ 50,000' : '₹ 10,000'),
+          advanceEmd: document.getElementById('plot-advance-display')?.textContent?.trim() || '₹ 61,25,000',
           queryRemarks: '',
           dscCertSerial: 'CCA-MPSEDC-DSC3-94821',
           dscDigest: 'SHA256:' + Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
@@ -2279,8 +2332,8 @@
           submissionDate: '29/09/2026 23:07 IST',
           createdDate: '29/09/2026',
           status: 'Submitted',
-          upfrontLiability: '₹ 6,135,000.00',
-          totalCost: '₹ 32,360,000.00',
+          upfrontLiability: '₹ 6,135,000',
+          totalCost: '₹ 32,360,000',
           headcount: '500 Tech Professionals',
           dscCertSerial: 'CCA-MPSEDC-DSC3-94821',
           dscDigest: 'SHA256:7f8a910bc4e231da5b8e990c88a4b2c1'
@@ -4241,7 +4294,7 @@
                   <span class="text-xs font-medium text-slate-500 leading-tight block mb-1">Plot
                     Size:</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-slate-900 leading-tight" id="plot-sqm-display">
-                    0.80 Acre</div>
+                    1 Acre</div>
                 </div>
                 <span class="text-[10.5px] font-semibold text-blue-600 leading-none mt-1.5 block"
                   id="plot-acres-display">Standardized Plot Area</span>
@@ -4253,7 +4306,7 @@
                   <span class="text-xs font-medium text-slate-500 leading-tight block mb-1">Land
                     Premium:</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-[#1e3a8a] leading-tight"
-                    id="plot-premium-display">₹ 2,45,00,000.00</div>
+                    id="plot-premium-display">₹ 2,45,00,000</div>
                 </div>
                 <span class="text-[10.5px] text-slate-400 leading-none mt-1.5 block">After Rebate</span>
               </div>
@@ -4264,7 +4317,7 @@
                   <span class="text-xs font-medium text-slate-500 leading-tight block mb-1">Development
                     Charges:</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-slate-900 leading-tight" id="plot-dev-display">₹
-                    70,00,000.00</div>
+                    70,00,000</div>
                 </div>
                 <span class="text-[10.5px] text-slate-400 leading-none mt-1.5 block">Trunk
                   infrastructure</span>
@@ -4277,7 +4330,7 @@
                   <span class="text-xs font-medium text-slate-500 leading-tight block mb-1">Maintenance
                     Charges:</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-slate-900 leading-tight"
-                    id="plot-maint-display">₹ 5,00,000.00</div>
+                    id="plot-maint-display">₹ 5,00,000</div>
                 </div>
                 <span class="text-[10.5px] text-slate-400 leading-none mt-1.5 block">Annual estate
                   fee</span>
@@ -4290,7 +4343,7 @@
                   <span class="text-xs font-medium text-slate-500 leading-tight block mb-1">Lease Rent
                     (Annual):</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-slate-900 leading-tight"
-                    id="plot-lease-display">₹ 3,50,000.00</div>
+                    id="plot-lease-display">₹ 3,50,000</div>
                 </div>
               </div>
 
@@ -4302,7 +4355,7 @@
                     <span class="w-2 h-2 rounded-full bg-blue-600 inline-block"></span>Total Land Amount:
                   </span>
                   <div class="text-[13px] md:text-[14px] font-extrabold text-[#1e3a8a] leading-tight"
-                    id="plot-total-land-amount-display">₹ 3,23,50,000.00</div>
+                    id="plot-total-land-amount-display">₹ 3,23,50,000</div>
                 </div>
               </div>
 
@@ -4315,7 +4368,7 @@
                     Charges
                     (Non-Refundable):</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-emerald-950 leading-tight"
-                    id="plot-app-charges-display">₹ 10,000.00</div>
+                    id="plot-app-charges-display">₹ 10,000</div>
                 </div>
                 <span class="text-[10.5px] font-semibold text-emerald-700 leading-none mt-1.5 block"
                   id="plot-land-type-display">EOI Allotment</span>
@@ -4330,7 +4383,7 @@
                     class="text-xs font-bold text-amber-800 leading-tight block mb-1">Advance Premium
                     (25%):</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-amber-950 leading-tight"
-                    id="plot-advance-display">₹ 61,25,000.00</div>
+                    id="plot-advance-display">₹ 61,25,000</div>
                 </div>
                 <span id="plot-advance-sub"
                   class="text-[10.5px] font-semibold text-amber-700 leading-none mt-1.5 block">25%
@@ -4347,7 +4400,7 @@
                     Advance Premium:
                   </span>
                   <div class="text-[13px] md:text-[14px] font-extrabold text-[#1e3a8a] leading-tight"
-                    id="plot-app-plus-advance-display">₹ 61,35,000.00</div>
+                    id="plot-app-plus-advance-display">₹ 61,35,000</div>
                 </div>
                 <span class="text-[10.5px] font-semibold text-blue-600 leading-none mt-1.5 block">Payable
                   on
@@ -4679,7 +4732,7 @@
                     <label for="unit-emp-count" class="block text-xs font-bold text-slate-800 mb-1">No. of
                       Employees
                       (Current)</label>
-                    <input id="unit-emp-count" type="text" placeholder="Enter current employee headcount"
+                    <input id="unit-emp-count" type="number" min="0" step="1" placeholder="Enter current employee headcount"
                       class="h-10 px-3 py-2 text-xs md:text-sm border border-slate-300 rounded-md w-full text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                   </div>
                   <div>
@@ -4687,7 +4740,7 @@
                       Turnover — last 3 FY (₹)<span class="text-slate-400 font-normal">(if
                         applicable)</span>
                     </label>
-                    <input id="unit-turnover" type="text" placeholder="Enter turnover in ₹"
+                    <input id="unit-turnover" type="number" min="0" step="1" placeholder="Enter turnover in ₹"
                       class="h-10 px-3 py-2 text-xs md:text-sm border border-slate-300 rounded-md w-full text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                   </div>
                   <div>
@@ -4695,7 +4748,7 @@
                       Investment till date in India (₹) <span class="text-slate-400 font-normal">(if
                         applicable)</span>
                     </label>
-                    <input id="unit-past-inv" type="text" placeholder="Enter past investment (₹)"
+                    <input id="unit-past-inv" type="number" min="0" step="1" placeholder="Enter past investment (₹)"
                       class="h-10 px-3 py-2 text-xs md:text-sm border border-slate-300 rounded-md w-full text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                   </div>
                 </div>
@@ -4722,13 +4775,13 @@
                   <div class="grid">
                     <div class="field">
                       <label for="dev-bua">Total Built-Up Area Proposed (Sq.Ft.) <span class="req">*</span></label>
-                      <input class="form-input font-medium" id="dev-bua" type="number" placeholder="e.g., 200000"
+                      <input class="form-input font-medium" id="dev-bua" type="number" min="0" step="1" placeholder="e.g., 200000"
                         value="">
                     </div>
                     <div class="field">
                       <label for="dev-inv">Total Proposed Investment (excluding land) in ₹<span
                           class="req">*</span></label>
-                      <input class="form-input font-medium" id="dev-inv" placeholder="e.g., 4500000000" value="">
+                      <input class="form-input font-medium" id="dev-inv" type="number" min="0" step="1" placeholder="e.g., 4500000000" value="">
                     </div>
                   </div>
                 </div>
@@ -4951,7 +5004,7 @@
                             from selected
                             plot)</span>
                         </label>
-                        <input id="cost-land" readonly value="₹ 2,45,00,000.00"
+                        <input id="cost-land" readonly value="₹ 2,45,00,000"
                           class="bg-slate-100 text-slate-800 font-semibold px-3 py-2 rounded-md h-10 border border-slate-200 w-full text-xs md:text-sm">
                       </div>
                       <div>
@@ -4960,14 +5013,14 @@
                             selected
                             plot)</span>
                         </label>
-                        <input id="cost-dev" readonly value="₹ 70,00,000.00"
+                        <input id="cost-dev" readonly value="₹ 70,00,000"
                           class="bg-slate-100 text-slate-800 font-semibold px-3 py-2 rounded-md h-10 border border-slate-200 w-full text-xs md:text-sm">
                       </div>
                       <div>
                         <label for="cost-building" class="block text-xs font-bold text-slate-800 mb-1">
                           Civil Construction / Built-up Cost (₹)
                         </label>
-                        <input id="cost-building" type="number" placeholder="0.00"
+                        <input id="cost-building" type="number" min="0" step="1" placeholder="0"
                           oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
@@ -4975,7 +5028,7 @@
                         <label for="cost-machinery" class="block text-xs font-bold text-slate-800 mb-1">
                           Plant &amp; Machinery / IT Infrastructure (₹)
                         </label>
-                        <input id="cost-machinery" type="number" placeholder="0.00"
+                        <input id="cost-machinery" type="number" min="0" step="1" placeholder="0"
                           oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
@@ -4983,7 +5036,7 @@
                         <label for="cost-contingency" class="block text-xs font-bold text-slate-800 mb-1">
                           Working Capital / Contingencies (₹)
                         </label>
-                        <input id="cost-contingency" type="number" placeholder="0.00"
+                        <input id="cost-contingency" type="number" min="0" step="1" placeholder="0"
                           oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
@@ -4993,7 +5046,7 @@
                   <div
                     class="bg-[#244376] text-white flex justify-between items-center px-4 py-2.5 rounded-lg font-bold text-sm mt-4">
                     <span>Total Project Cost:</span>
-                    <span id="total-project-cost-display">₹ 3,15,00,000.00</span>
+                    <span id="total-project-cost-display">₹ 3,15,00,000</span>
                   </div>
                 </div>
 
@@ -5007,21 +5060,21 @@
                         <label for="fin-equity" class="block text-xs font-bold text-slate-800 mb-1">
                           Promoter Equity / Internal Accruals (₹) <span class="text-red-600">*</span>
                         </label>
-                        <input id="fin-equity" type="number" placeholder="0.00" oninput="calculateProjectFinancials()"
+                        <input id="fin-equity" type="number" min="0" step="1" placeholder="0" oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
                       <div>
                         <label for="fin-loan" class="block text-xs font-bold text-slate-800 mb-1">
                           Term Loan from Bank (₹)
                         </label>
-                        <input id="fin-loan" type="number" placeholder="0.00" oninput="calculateProjectFinancials()"
+                        <input id="fin-loan" type="number" min="0" step="1" placeholder="0" oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
                       <div>
                         <label for="fin-other" class="block text-xs font-bold text-slate-800 mb-1">
                           Other Sources (₹)
                         </label>
-                        <input id="fin-other" type="number" placeholder="0.00" oninput="calculateProjectFinancials()"
+                        <input id="fin-other" type="number" min="0" step="1" placeholder="0" oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
                     </div>
@@ -5031,7 +5084,7 @@
                     <div
                       class="bg-[#eaf1fb] border border-blue-200 text-blue-900 flex justify-between items-center px-4 py-2.5 rounded-lg font-bold text-sm mt-4">
                       <span>Total Means of Finance:</span>
-                      <span id="total-means-finance-display">₹ 0.00</span>
+                      <span id="total-means-finance-display">₹ 0</span>
                     </div>
                     <!-- Reconciliation Advisory Status -->
                     <div id="fin-reconcile-status" class="text-right text-xs font-medium text-amber-700 mt-2">
@@ -5523,7 +5576,7 @@
                           plot)</span></label>
                       <div
                         class="font-mono font-semibold text-slate-800 text-sm p-2 bg-slate-100 border border-slate-200 rounded text-right"
-                        id="preview-cost-land">₹ 0.00</div>
+                        id="preview-cost-land">₹ 0</div>
                     </div>
                     <div>
                       <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Development
@@ -5531,14 +5584,14 @@
                           plot)</span></label>
                       <div
                         class="font-mono font-semibold text-slate-800 text-sm p-2 bg-slate-100 border border-slate-200 rounded text-right"
-                        id="preview-cost-dev">₹ 0.00</div>
+                        id="preview-cost-dev">₹ 0</div>
                     </div>
                     <div>
                       <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Civil
                         Construction / Built-up Cost (₹)</label>
                       <div
                         class="font-mono font-medium text-slate-800 text-sm p-2 bg-slate-50 border border-slate-200 rounded text-right"
-                        id="preview-cost-building">₹ 0.00</div>
+                        id="preview-cost-building">₹ 0</div>
                     </div>
                     <div>
                       <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Plant
@@ -5546,14 +5599,14 @@
                         Machinery / IT Infrastructure (₹)</label>
                       <div
                         class="font-mono font-medium text-slate-800 text-sm p-2 bg-slate-50 border border-slate-200 rounded text-right"
-                        id="preview-cost-machinery">₹ 0.00</div>
+                        id="preview-cost-machinery">₹ 0</div>
                     </div>
                     <div>
                       <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Working
                         Capital / Contingencies (₹)</label>
                       <div
                         class="font-mono font-medium text-slate-800 text-sm p-2 bg-slate-50 border border-slate-200 rounded text-right"
-                        id="preview-cost-contingency">₹ 0.00</div>
+                        id="preview-cost-contingency">₹ 0</div>
                     </div>
                   </div>
                 </div>
@@ -5561,7 +5614,7 @@
                 <div
                   class="bg-[#244376] text-white flex justify-between items-center px-4 py-2.5 rounded-lg font-bold text-sm mt-4">
                   <span>Total Project Cost:</span>
-                  <span class="font-mono" id="preview-total-cost">₹ 0.00</span>
+                  <span class="font-mono" id="preview-total-cost">₹ 0</span>
                 </div>
               </div>
 
@@ -5579,7 +5632,7 @@
                         Equity / Internal Accruals (₹)</label>
                       <div
                         class="font-mono font-medium text-slate-800 text-sm p-2 bg-slate-50 border border-slate-200 rounded text-right"
-                        id="preview-fin-equity">₹ 0.00</div>
+                        id="preview-fin-equity">₹ 0</div>
                     </div>
                     <div>
                       <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Term
@@ -5587,14 +5640,14 @@
                         from Bank (₹)</label>
                       <div
                         class="font-mono font-medium text-slate-800 text-sm p-2 bg-slate-50 border border-slate-200 rounded text-right"
-                        id="preview-fin-loan">₹ 0.00</div>
+                        id="preview-fin-loan">₹ 0</div>
                     </div>
                     <div>
                       <label class="text-[11px] font-bold text-slate-600 uppercase tracking-wide block mb-1">Other
                         Sources (₹)</label>
                       <div
                         class="font-mono font-medium text-slate-800 text-sm p-2 bg-slate-50 border border-slate-200 rounded text-right"
-                        id="preview-fin-other">₹ 0.00</div>
+                        id="preview-fin-other">₹ 0</div>
                     </div>
                   </div>
                 </div>
@@ -5603,7 +5656,7 @@
                   <div
                     class="bg-[#eaf1fb] border border-blue-200 text-blue-900 flex justify-between items-center px-4 py-2.5 rounded-lg font-bold text-sm mt-4">
                     <span>Total Means of Finance:</span>
-                    <span class="font-mono" id="preview-total-finance">₹ 0.00</span>
+                    <span class="font-mono" id="preview-total-finance">₹ 0</span>
                   </div>
                   <!-- Reconciliation Status -->
                   <div id="preview-fin-reconcile-status" class="text-right text-xs font-semibold text-emerald-700 mt-2">
@@ -6389,7 +6442,7 @@
                   <label class="form-label" for="input-plot-size">Plot Size (in Acres) <span
                       class="req">*</span></label>
                   <input type="number" id="input-plot-size" class="form-input font-mono font-semibold"
-                    placeholder="e.g., 0.50" min="0.01" step="0.01" oninput="handleAddPlotParkOrSizeChange()" required>
+                    placeholder="e.g., 1" min="1" step="1" oninput="handleAddPlotParkOrSizeChange()" required>
                   <span class="file-hint font-mono" id="sqm-calc-hint">Plot area in Acres</span>
                 </div>
 
@@ -6478,7 +6531,7 @@
                 <div>
                   <label class="form-label" for="input-premium">Land Premium (Rs.) <span class="req">*</span></label>
                   <input type="number" id="input-premium" class="form-input font-mono" placeholder="e.g., 15000000"
-                    min="0" step="any" oninput="updateFinancialCalculations()" required>
+                    min="0" step="1" oninput="updateFinancialCalculations()" required>
                   <span class="file-hint">After Rebate</span>
                 </div>
 
@@ -6486,7 +6539,7 @@
                 <div>
                   <label class="form-label" for="input-dev">Development Charges (Rs.) <span class="req">*</span></label>
                   <input type="number" id="input-dev" class="form-input font-mono" placeholder="e.g., 5000000" min="0"
-                    step="any" oninput="updateFinancialCalculations()" required>
+                    step="1" oninput="updateFinancialCalculations()" required>
                   <span class="file-hint">Road, drainage &amp; grid infrastructure</span>
                 </div>
 
@@ -6495,7 +6548,7 @@
                   <label class="form-label" for="input-maint">Maintenance Charges (Rs.) <span
                       class="req">*</span></label>
                   <input type="number" id="input-maint" class="form-input font-mono" placeholder="e.g., 500000" min="0"
-                    step="any" oninput="updateFinancialCalculations()" required>
+                    step="1" oninput="updateFinancialCalculations()" required>
                   <span class="file-hint">Annual common utility fee</span>
                 </div>
 
@@ -6504,7 +6557,7 @@
                   <label class="form-label" for="input-lease">Lease Rent Charges (Rs.) <span
                       class="req">*</span></label>
                   <input type="number" id="input-lease" class="form-input font-mono" placeholder="e.g., 250000" min="0"
-                    step="any" oninput="updateFinancialCalculations()" required>
+                    step="1" oninput="updateFinancialCalculations()" required>
                   <span id="add-plot-lease-hint" class="file-hint">Annual lease rent (2% of Land premium)</span>
                 </div>
 
@@ -6534,7 +6587,7 @@
                 <div class="bg-white p-2.5 rounded border border-slate-200">
                   <span class="text-slate-500 block font-semibold">Total Land Amount</span>
                   <span class="text-xs font-semibold font-mono text-[#1e40af]" id="preview-calc-total">Rs.
-                    0.00</span>
+                    0</span>
                   <span class="text-[10px] text-slate-400 block mt-0.5">Sum of Land Premium, Development,
                     Maintenance
                     &amp; Lease Rent</span>
@@ -6543,7 +6596,7 @@
                   <span id="add-plot-advance-label" class="text-amber-900 block font-semibold">Advance Premium (25% of
                     Land
                     Premium):</span>
-                  <span class="text-xs font-semibold font-mono text-amber-950" id="preview-calc-advance">Rs. 0.00</span>
+                  <span class="text-xs font-semibold font-mono text-amber-950" id="preview-calc-advance">Rs. 0</span>
                   <span class="text-[10px] text-amber-800 block mt-0.5">Payable by investor on
                     application</span>
                 </div>
@@ -6693,7 +6746,7 @@
                       style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">
                       Updated Land Premium (Post E-Bidding, Rs.)
                     </label>
-                    <input type="number" id="loa-updated-premium-input" min="0" step="0.01"
+                    <input type="number" id="loa-updated-premium-input" min="0" step="1"
                       placeholder="Enter updated land premium after e-bidding"
                       oninput="handleLoaUpdatedPremiumInput(this.value)"
                       style="width:100%;box-sizing:border-box;border:1px solid #93c5fd;border-radius:4px;padding:8px 10px;font-size:12.5px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;outline:none;">
@@ -6711,15 +6764,15 @@
                     </div>
                     <div style="display:flex;justify-content:space-between;gap:8px;">
                       <span>Effective Land Premium:</span>
-                      <b id="loa-calc-effective-premium" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
+                      <b id="loa-calc-effective-premium" style="font-family:monospace;color:#0f172a;">Rs. 0</b>
                     </div>
                     <div style="display:flex;justify-content:space-between;gap:8px;">
                       <span id="loa-lbl-lease">Lease Rent (@2% + 18% GST):</span>
-                      <b id="loa-calc-lease-total" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
+                      <b id="loa-calc-lease-total" style="font-family:monospace;color:#0f172a;">Rs. 0</b>
                     </div>
                     <div style="display:flex;justify-content:space-between;gap:8px;">
                       <span>Development Charges:</span>
-                      <b id="loa-calc-dev-charges" style="font-family:monospace;color:#0f172a;">Rs. 0.00</b>
+                      <b id="loa-calc-dev-charges" style="font-family:monospace;color:#0f172a;">Rs. 0</b>
                     </div>
                     <div
                       style="display:flex;justify-content:space-between;gap:8px;color:#065f46;align-items:flex-start;">
@@ -6729,12 +6782,12 @@
                           Application Fee excluded)</span>
                       </span>
                       <b id="loa-calc-advance-paid" style="font-family:monospace;color:#059669;white-space:nowrap;">-
-                        Rs. 0.00</b>
+                        Rs. 0</b>
                     </div>
                     <div
                       style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #cbd5e1;padding-top:5px;margin-top:2px;">
                       <span style="font-weight:700;color:#1e3a8a;">Total Remaining Payable Amount:</span>
-                      <b id="loa-calc-grand-total" style="font-family:monospace;color:#1e3a8a;">Rs. 0.00</b>
+                      <b id="loa-calc-grand-total" style="font-family:monospace;color:#1e3a8a;">Rs. 0</b>
                     </div>
                   </div>
                 </div>
@@ -8732,20 +8785,20 @@
       const machinery = parseNum('cost-machinery');
       const contingency = parseNum('cost-contingency');
 
-      const totalCost = land + dev + building + machinery + contingency;
+      const totalCost = Math.round(land + dev + building + machinery + contingency);
       const costDisp = document.getElementById('total-project-cost-display');
       if (costDisp) {
-        costDisp.textContent = '₹ ' + Number(totalCost).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        costDisp.textContent = '₹ ' + totalCost.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
       }
 
       const equity = parseNum('fin-equity');
       const loan = parseNum('fin-loan');
       const other = parseNum('fin-other');
 
-      const totalFinance = equity + loan + other;
+      const totalFinance = Math.round(equity + loan + other);
       const finDisp = document.getElementById('total-means-finance-display');
       if (finDisp) {
-        finDisp.textContent = '₹ ' + Number(totalFinance).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        finDisp.textContent = '₹ ' + totalFinance.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
       }
 
       const statusEl = document.getElementById('fin-reconcile-status');
@@ -8754,13 +8807,13 @@
           statusEl.style.color = '#b45309';
           statusEl.innerHTML = 'Awaiting Financial Inputs (Finance must reconcile with Total Cost)';
         } else {
-          const diff = Math.abs(totalCost - totalFinance);
+          const diff = Math.round(Math.abs(totalCost - totalFinance));
           if (diff < 100) {
             statusEl.style.color = 'var(--ok)';
             statusEl.innerHTML = '✓ Cost &amp; Finance Reconciled';
           } else {
             statusEl.style.color = 'var(--bad)';
-            statusEl.innerHTML = '⚠ Variance: ₹ ' + Number(diff).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' (Finance must equal Total Cost)';
+            statusEl.innerHTML = '⚠ Variance: ₹ ' + diff.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + ' (Finance must equal Total Cost)';
           }
         }
       }
@@ -8865,8 +8918,8 @@
           return (!isNaN(n) && n > 0) ? n : defVal;
         };
         const prem = parseInr(fb.landPremium, 24500000);
-        const sq = parseInr(fb.plotSizeSqFt, 35000);
-        const ac = parseInr(fb.plotSizeAcres, +(sq / 43560).toFixed(2));
+        const sq = parseInr(fb.plotSizeSqFt, 43560);
+        const ac = Math.max(1, Math.round(parseInr(fb.plotSizeAcres, Math.max(1, Math.round(sq / 43560)))));
         plot = {
           plotKey: fb.plotKey || fb.plotNo || plotIndex,
           id: 'Plot ' + (fb.plotNo || plotIndex),
@@ -8954,7 +9007,7 @@
       const appPlusAdvanceVal = appChargesVal + emdVal;
       const totalVal = premiumVal + devVal + maintVal + leaseVal + appChargesVal;
 
-      const formatInr = (n) => '₹ ' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const formatInr = (n) => '₹ ' + Math.round(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
       // Update Floating Land Details Banner Elements
       const setEl = (id, val) => {
@@ -8964,7 +9017,7 @@
 
       const plotIdStr = plot.id || ("Plot " + (oicPlot ? oicPlot.plotNo : "ITP-IND-201"));
       const plotAreaStr = plot.area || (oicPlot ? oicPlot.itPark : "Crystal IT Park, Indore");
-      const plotAcresVal = (plot.sizeAcres !== undefined) ? plot.sizeAcres : (oicPlot && oicPlot.sizeAcres !== undefined ? oicPlot.sizeAcres : (sizeSqFtVal ? (sizeSqFtVal / 43560) : 0.80));
+      const plotAcresVal = Math.max(1, Math.round((plot.sizeAcres !== undefined) ? plot.sizeAcres : (oicPlot && oicPlot.sizeAcres !== undefined ? oicPlot.sizeAcres : (sizeSqFtVal ? (sizeSqFtVal / 43560) : 1))));
       const totalLandAmountVal = premiumVal + devVal + maintVal + leaseVal;
 
       setEl('plot-area-display', plotAreaStr);
@@ -9705,13 +9758,11 @@
       const sqmHint = document.getElementById('sqm-calc-hint');
       if (sqmHint) sqmHint.textContent = sizeAcres > 0 ? `${formatAcres(sizeAcres)} (~${Math.round(sizeAcres * 43560).toLocaleString()} sq. ft.)` : 'Enter plot size in Acres';
 
-      if (sqmHint) sqmHint.textContent = sizeAcres > 0 ? `${formatAcres(sizeAcres)} (~${Math.round(sizeAcres * 43560).toLocaleString()} sq. ft.)` : 'Enter plot size in Acres';
-
       const totalEl = document.getElementById('preview-calc-total');
-      if (totalEl) totalEl.textContent = 'Rs. ' + totalLandAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (totalEl) totalEl.textContent = 'Rs. ' + totalLandAmount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
       const advEl = document.getElementById('preview-calc-advance');
-      if (advEl) advEl.textContent = 'Rs. ' + advance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (advEl) advEl.textContent = 'Rs. ' + advance.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
 
     // Active editing state for Configure Plot for EOI workflow
@@ -9730,14 +9781,15 @@
       let payable = 0;
       slabsDef.forEach((slab, idx) => {
         const isLast = idx === slabsDef.length - 1 || slab.maxAcres === null || slab.maxAcres === undefined;
-        const upper = isLast ? null : Number(slab.maxAcres);
-        const rebatePct = Math.min(100, Math.max(0, Number(slab.rebatePct) || 0));
+        const upper = isLast ? null : parseFloat(slab.maxAcres);
+        const rawPct = parseFloat(slab.rebatePct);
+        const rebatePct = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, rawPct)) : 0;
         const payFactor = (100 - rebatePct) / 100;
         if (a > prevLimit) {
           const bandAcres = isLast ? (a - prevLimit) : Math.min(a - prevLimit, Math.max(0, upper - prevLimit));
           payable += roundHalfUpRs(bandAcres * r * payFactor);
         }
-        if (!isLast && upper > prevLimit) prevLimit = upper;
+        if (!isLast && Number.isFinite(upper) && upper > prevLimit) prevLimit = upper;
       });
 
       return roundHalfUpRs(payable);
@@ -9991,8 +10043,8 @@
         const tr = document.createElement('tr');
         tr.className = "hover:bg-slate-50 transition";
 
-        const sizeSqm = ((plot.sizeSqFt || 0) * 0.092903).toFixed(1);
-        const formatInr = (n) => 'Rs. ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const sizeSqm = Math.round((plot.sizeSqFt || 0) * 0.092903);
+        const formatInr = (n) => 'Rs. ' + Math.round(Number(n || 0)).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
         const plotAcres = plot.sizeAcres !== undefined ? plot.sizeAcres : (plot.acres !== undefined ? plot.acres : (plot.sizeSqFt ? plot.sizeSqFt / 43560 : 0));
         const plotPremium = plot.premium !== undefined ? plot.premium : (plot.payablePremium || 0);
         const plotTotal = plot.totalLandAmount !== undefined ? plot.totalLandAmount : (plotPremium + (plot.dev || plot.devCharges || 0) + (plot.maint || plot.maintCharges || 0) + (plot.lease || plot.leaseRent || 0));
@@ -10062,7 +10114,8 @@
       if (itPark) itPark.value = plot.itPark || plot.park || '';
       if (plotNo) plotNo.value = plot.plotNo || plot.id || '';
       if (plotSize) {
-        const acresVal = plot.sizeAcres !== undefined ? plot.sizeAcres : (plot.acres !== undefined ? plot.acres : (plot.sizeSqFt ? Number((plot.sizeSqFt / 43560).toFixed(2)) : ''));
+        const rawAc = plot.sizeAcres !== undefined ? plot.sizeAcres : (plot.acres !== undefined ? plot.acres : (plot.sizeSqFt ? (plot.sizeSqFt / 43560) : ''));
+        const acresVal = rawAc !== '' ? Math.max(1, Math.round(Number(rawAc) || 1)) : '';
         plotSize.value = acresVal;
       }
       if (premium) premium.value = plot.premium !== undefined ? plot.premium : (plot.payablePremium || '');
@@ -10237,13 +10290,13 @@
 
         count++;
         const gp = window.guidelinesMaster?.globalPolicy || { advancePremiumPct: 25, appFeeEoi: 10000, appFeeMega: 50000 };
-        const formatInr = (n) => Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const formatInr = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
         const appCharges = plot.appCharges || ((plot.landType === 'Mega Project Allotment') ? roundHalfUpRs(gp.appFeeMega ?? 50000) : roundHalfUpRs(gp.appFeeEoi ?? 10000));
         const advance = roundHalfUpRs((plot.premium || 0) * ((Number(gp.advancePremiumPct ?? 25)) / 100));
         const appPlusAdvance = appCharges + advance;
         const total = (plot.premium || 0) + (plot.dev || 0) + (plot.maint || 0) + (plot.lease || 0) + appCharges;
 
-        const plotAcres = (plot.sizeAcres !== undefined) ? plot.sizeAcres : (plot.sizeSqFt ? Number((plot.sizeSqFt / 43560).toFixed(2)) : 0.50);
+        const plotAcres = Math.max(1, Math.round((plot.sizeAcres !== undefined) ? plot.sizeAcres : (plot.sizeSqFt ? (plot.sizeSqFt / 43560) : 1)));
         const totalLandAmount = (plot.premium || 0) + (plot.dev || 0) + (plot.maint || 0) + (plot.lease || 0);
 
         // Register in plotsDatabase for the EOI Form banner
@@ -11963,14 +12016,14 @@
     }
 
     function formatCurrencyInr(num) {
-      return '₹ ' + Number(num || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return '₹ ' + Math.round(Number(num || 0)).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
 
     function computeRebateSlabBreakdown(app) {
-      const acres = Math.max(0, parseFloat(String(app?.plotSizeAcres || '0').replace(/[^0-9.]+/g, '')) || 0.8);
-      const netPayable = parseCurrencyNum(app?.landPremium);
+      const acres = Math.max(1, Math.round(parseFloat(String(app?.plotSizeAcres || '0').replace(/[^0-9.]+/g, '')) || 1));
+      const netPayable = Math.round(parseCurrencyNum(app?.landPremium));
       const matchedPlot = (oicPlotInventory || []).find(p => p.plotNo === app?.plotNo || p.id === app?.plotNo);
-      const effectiveAcres = (matchedPlot && matchedPlot.sizeAcres) ? Number(matchedPlot.sizeAcres) : acres;
+      const effectiveAcres = Math.max(1, Math.round((matchedPlot && matchedPlot.sizeAcres) ? Number(matchedPlot.sizeAcres) : acres));
 
       const gp = window.guidelinesMaster?.globalPolicy || getDefaultGuidelinesMaster().globalPolicy;
       const slabsDef = Array.isArray(gp.rebateSlabs) && gp.rebateSlabs.length > 0
@@ -11982,9 +12035,10 @@
       const activeDefs = [];
       slabsDef.forEach((s, idx) => {
         const isLast = idx === slabsDef.length - 1 || s.maxAcres === null || s.maxAcres === undefined;
-        const upper = isLast ? null : Number(s.maxAcres);
-        const rebatePct = Math.min(100, Math.max(0, Number(s.rebatePct) || 0));
-        const payPct = Math.max(0, Math.min(100, 100 - rebatePct));
+        const upper = isLast ? null : parseFloat(s.maxAcres);
+        const rawPct = parseFloat(s.rebatePct);
+        const rebatePct = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, rawPct)) : 0;
+        const payPct = Math.max(0, Math.min(100, Number((100 - rebatePct).toFixed(2))));
         const bandAcres = effectiveAcres > prev
           ? (isLast ? (effectiveAcres - prev) : Math.min(effectiveAcres - prev, Math.max(0, upper - prev)))
           : 0;
@@ -12161,7 +12215,7 @@
                 <td class="p-2 font-semibold">${escapePlotHtml(a.orgName)}</td>
                 <td class="p-2 text-right font-mono">${escapePlotHtml(a.landPremium)}</td>
                 <td class="p-2 text-right font-mono font-bold text-emerald-700">${escapePlotHtml(a.advanceEmd)}</td>
-                <td class="p-2 text-right font-mono">${escapePlotHtml(a.appFee || '₹ 10,000.00')}</td>
+                <td class="p-2 text-right font-mono">${escapePlotHtml(a.appFee || '₹ 10,000')}</td>
                 <td class="p-2">${getSubsidyStatusBadgeHtml(a)}</td>
               </tr>
             `).join('')}
@@ -12300,7 +12354,7 @@
         `Application At     : ${app.applicationAt}`,
         '',
         'PROGRESSIVE REBATE SLAB BREAKDOWN:',
-        ...rebate.slabs.map(s => `  - ${s.label}: ${s.acres.toFixed(2)} Ac | ${s.rebatePct}% Rebate => Payable ${formatCurrencyInr(s.payable)}`),
+        ...rebate.slabs.map(s => `  - ${s.label}: ${Math.round(s.acres)} Ac | ${s.rebatePct}% Rebate => Payable ${formatCurrencyInr(s.payable)}`),
         '',
         'SCRUTINY & QUERY AUDIT TRAIL:',
         ...(app.history || []).map(h => `  [${h.timestamp}] ${h.actor} -> ${h.status}${h.remark ? ' | ' + h.remark : ''}`)
@@ -12440,7 +12494,7 @@
           <div id="subsidy-rebate-preview" style="margin-bottom:16px;">
             <div style="background:#f1f3f5;color:#111827;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.03em;padding:6px 10px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
               <span>POLICY ELIGIBILITY &amp; PROGRESSIVE REBATE SLAB BREAKDOWN</span>
-              <span style="color:#047857;font-weight:700;font-size:10.5px;">${rebate.acres.toFixed(2)} Acres</span>
+              <span style="color:#047857;font-weight:700;font-size:10.5px;">${formatAcres(rebate.acres)}</span>
             </div>
             <table style="width:100%;font-size:11.5px;border:1px solid #e2e8f0;border-collapse:collapse;margin-bottom:8px;">
               <thead style="background:#f8fafc;color:#1e293b;font-weight:600;">
@@ -12456,7 +12510,7 @@
                 ${rebate.slabs.map(s => `
                   <tr>
                     <td style="border:1px solid #e2e8f0;padding:6px;color:#1e293b;">${escapePlotHtml(s.label)}</td>
-                    <td style="border:1px solid #e2e8f0;padding:6px;text-align:right;font-family:monospace;">${s.acres.toFixed(2)}</td>
+                    <td style="border:1px solid #e2e8f0;padding:6px;text-align:right;font-family:monospace;">${Math.round(s.acres)}</td>
                     <td style="border:1px solid #e2e8f0;padding:6px;text-align:center;font-weight:700;color:#047857;">${s.rebatePct}%</td>
                     <td style="border:1px solid #e2e8f0;padding:6px;text-align:right;font-family:monospace;color:#047857;">${formatCurrencyInr(s.rebateAmt)}</td>
                     <td style="border:1px solid #e2e8f0;padding:6px;text-align:right;font-family:monospace;font-weight:600;color:#0f172a;">${formatCurrencyInr(s.payable)}</td>
@@ -13062,7 +13116,7 @@
         contextBox.innerHTML = `
           <div><b>Organization:</b> ${escapePlotHtml(app.orgName)} (${escapePlotHtml(app.cin)})</div>
           <div><b>Plot &amp; Track:</b> ${escapePlotHtml(app.plotNo)} &bull; ${escapePlotHtml(app.itPark)} (${escapePlotHtml(app.plotSizeAcres)})</div>
-          <div><b>Fee / 25% Advance / Project Cost:</b> ${escapePlotHtml(app.appFee || '₹ 10,000.00')} | <span class="text-emerald-800 font-bold">${escapePlotHtml(app.advanceEmd)}</span> | ${escapePlotHtml(app.totalCost)}</div>
+          <div><b>Fee / 25% Advance / Project Cost:</b> ${escapePlotHtml(app.appFee || '₹ 10,000')} | <span class="text-emerald-800 font-bold">${escapePlotHtml(app.advanceEmd)}</span> | ${escapePlotHtml(app.totalCost)}</div>
           ${app.rebateVerificationNotes ? `<div class="bg-white border border-blue-100 rounded p-2 text-[11px]"><b>Subsidy Admin Verification Note:</b> ${escapePlotHtml(app.rebateVerificationNotes)}</div>` : ''}
           <div><b>Current Location:</b> <span class="font-mono font-bold">${escapePlotHtml(getRoleDisplayLabel(app.applicationAt))}</span> &bull; <b>Status:</b> ${escapePlotHtml(app.status)}</div>
         `;
@@ -13308,8 +13362,8 @@
 
     function formatLoaAmountPlain(num) {
       const n = Number(num);
-      if (!Number.isFinite(n)) return '0.00';
-      return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (!Number.isFinite(n)) return '0';
+      return Math.round(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
 
     function openOicGenerateLoaForApp(appNo) {
@@ -13960,7 +14014,7 @@
       const appNo = app?.appNo || '—';
       const plotNo = app?.plotNo || plotRec?.plotNo || window.currentLoaPlotNo || '—';
       const itPark = app?.itPark || plotRec?.itPark || window.currentLoaItPark || 'MPSEDC IT Park';
-      const plotSizeAcres = app?.plotSizeAcres || (plotRec?.sizeAcres ? formatAcres(plotRec.sizeAcres) : '0.00 Acre');
+      const plotSizeAcres = app?.plotSizeAcres || (plotRec?.sizeAcres ? formatAcres(plotRec.sizeAcres) : '0 Acres');
       const acresNumeric = parseFloat(String(plotSizeAcres).replace(/[^0-9.]/g, '')) || 0;
       const devRateStr = (acresNumeric > 0 && fin.devCharges > 0)
         ? ` @ Rs. ${formatLoaAmountPlain(Math.round(fin.devCharges / acresNumeric))}/- per Acre`
@@ -14264,24 +14318,24 @@
 
     const FLOAT_TENDER_PRESET_PLOTS = {
       'Crystal IT Park, Indore': [
-        { plotNo: 'ITP-IND-201', plotName: 'ITP-IND-201-A', sizeAcres: 2.50, purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre' },
-        { plotNo: 'ITP-IND-202', plotName: 'ITP-IND-202-B', sizeAcres: 1.25, purpose: 'IT/ITeS Software Development' }
+        { plotNo: 'ITP-IND-201', plotName: 'ITP-IND-201-A', sizeAcres: 3, purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre' },
+        { plotNo: 'ITP-IND-202', plotName: 'ITP-IND-202-B', sizeAcres: 1, purpose: 'IT/ITeS Software Development' }
       ],
       'IT Park Badwai, Bhopal': [
-        { plotNo: 'ITP-BHP-108', plotName: 'ITP-BHP-108-A', sizeAcres: 0.45, purpose: 'Edge Data Centre / Cloud Infrastructure' },
-        { plotNo: 'ITP-BHP-109', plotName: 'ITP-BHP-109-B', sizeAcres: 1.50, purpose: 'IT/ITeS & ESDM Manufacturing' }
+        { plotNo: 'ITP-BHP-108', plotName: 'ITP-BHP-108-A', sizeAcres: 1, purpose: 'Edge Data Centre / Cloud Infrastructure' },
+        { plotNo: 'ITP-BHP-109', plotName: 'ITP-BHP-109-B', sizeAcres: 2, purpose: 'IT/ITeS & ESDM Manufacturing' }
       ],
       'IT Park Sinhasa, Indore': [
-        { plotNo: 'ITP-SIN-114', plotName: 'ITP-SIN-114-A', sizeAcres: 1.40, purpose: 'Semiconductor Design & IT/ITeS' },
-        { plotNo: 'ITP-SIN-115', plotName: 'ITP-SIN-115-B', sizeAcres: 2.00, purpose: 'Cloud Data Centre Facility' }
+        { plotNo: 'ITP-SIN-114', plotName: 'ITP-SIN-114-A', sizeAcres: 1, purpose: 'Semiconductor Design & IT/ITeS' },
+        { plotNo: 'ITP-SIN-115', plotName: 'ITP-SIN-115-B', sizeAcres: 2, purpose: 'Cloud Data Centre Facility' }
       ],
       'IT Park Purva, Jabalpur': [
-        { plotNo: 'ITP-JBP-019', plotName: 'ITP-JBP-019-A', sizeAcres: 0.75, purpose: 'Global Capability Centre (GCC)' },
-        { plotNo: 'ITP-JBP-020', plotName: 'ITP-JBP-020-B', sizeAcres: 1.10, purpose: 'IT/ITeS Operational Block' }
+        { plotNo: 'ITP-JBP-019', plotName: 'ITP-JBP-019-A', sizeAcres: 1, purpose: 'Global Capability Centre (GCC)' },
+        { plotNo: 'ITP-JBP-020', plotName: 'ITP-JBP-020-B', sizeAcres: 1, purpose: 'IT/ITeS Operational Block' }
       ],
       'IT Park Ganga Malanpur, Gwalior': [
-        { plotNo: 'ITP-GWL-008', plotName: 'ITP-GWL-008-A', sizeAcres: 0.50, purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre' },
-        { plotNo: 'ITP-GWL-009', plotName: 'ITP-GWL-009-B', sizeAcres: 1.75, purpose: 'ESDM Electronics Cluster Unit' }
+        { plotNo: 'ITP-GWL-008', plotName: 'ITP-GWL-008-A', sizeAcres: 1, purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre' },
+        { plotNo: 'ITP-GWL-009', plotName: 'ITP-GWL-009-B', sizeAcres: 2, purpose: 'ESDM Electronics Cluster Unit' }
       ]
     };
 
@@ -14421,11 +14475,11 @@
       const match = candidates.find(c => c.plotNo === plotNo) || {
         plotNo,
         plotName: plotNo + '-A',
-        sizeAcres: 1.0
+        sizeAcres: 1
       };
 
       if (nameEl) nameEl.value = match.plotName || (plotNo + '-A');
-      if (areaEl) areaEl.value = formatAcres(match.sizeAcres || 1.0);
+      if (areaEl) areaEl.value = formatAcres(match.sizeAcres || 1);
 
       // Default clean bidding window if not already stored on the plot
       const today = new Date();
@@ -14498,9 +14552,9 @@
         plotRec.floatedAt = ts;
       } else {
         const preset = (FLOAT_TENDER_PRESET_PLOTS[parkName] || []).find(p => p.plotNo === plotNo) || {
-          plotNo, plotName: nameVal || (plotNo + '-A'), sizeAcres: 1.50, purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre'
+          plotNo, plotName: nameVal || (plotNo + '-A'), sizeAcres: 2, purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre'
         };
-        const acres = Number(preset.sizeAcres || 1.50);
+        const acres = Math.max(1, Math.round(Number(preset.sizeAcres || 2)));
         const sqft = Math.round(acres * 43560);
         const prem = Math.round(acres * 28000000);
         const dev = Math.round(prem * 0.25);
@@ -14736,14 +14790,20 @@
     function getSlabBandLabel(slabs, idx) {
       let prev = 0;
       for (let i = 0; i < idx; i++) {
-        const val = Number(slabs[i]?.maxAcres);
+        const val = parseFloat(slabs[i]?.maxAcres);
         if (Number.isFinite(val) && val > prev) prev = val;
       }
       const isLast = idx === slabs.length - 1 || slabs[idx]?.maxAcres === null || slabs[idx]?.maxAcres === undefined;
       if (isLast) return `> ${prev.toFixed(2)} Acres`;
-      const upper = Number(slabs[idx].maxAcres);
+      const upper = parseFloat(slabs[idx].maxAcres);
       const upperTxt = Number.isFinite(upper) ? upper.toFixed(2) : '—';
-      return prev === 0 ? `0.00 to ${upperTxt} Acres` : `> ${prev.toFixed(2)} to ${upperTxt} Acres`;
+      const upperUnit = upper === 1 ? 'Acre' : 'Acres';
+      return prev === 0 ? `0.00 to ${upperTxt} ${upperUnit}` : `> ${prev.toFixed(2)} to ${upperTxt} ${upperUnit}`;
+    }
+
+    function formatSlabPctText(val) {
+      const n = Number(Number(val).toFixed(2));
+      return Number.isInteger(n) ? `${n}%` : `${n}%`;
     }
 
     function renderGuidelinesRebateTable() {
@@ -14759,11 +14819,14 @@
       tbody.innerHTML = slabs.map((slab, idx) => {
         const isLast = idx === 3;
         const bandText = getSlabBandLabel(slabs, idx);
-        const rebatePct = Number.isFinite(Number(slab.rebatePct)) ? Number(slab.rebatePct) : 0;
-        const payPct = Math.max(0, Math.min(100, 100 - rebatePct));
+        const rawPct = parseFloat(slab.rebatePct);
+        const rebatePct = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, Number(rawPct.toFixed(2)))) : 0;
+        const payPct = Math.max(0, Math.min(100, Number((100 - rebatePct).toFixed(2))));
+        const rawMax = parseFloat(slab.maxAcres);
+        const maxVal = Number.isFinite(rawMax) && rawMax > 0 ? rawMax.toFixed(2) : '0.50';
         const limitCellHtml = isLast
           ? `<span style="display:inline-block;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:4px;padding:4px 10px;font-weight:700;font-family:monospace;">&infin; (Remaining Area)</span>`
-          : `<input type="number" id="eg-slab-max-${idx}" min="0.01" step="0.01" value="${slab.maxAcres}"
+          : `<input type="number" id="eg-slab-max-${idx}" data-allow-decimal="true" min="0.01" step="0.01" value="${maxVal}"
                oninput="handleRebateSlabChange(${idx}, 'maxAcres', this.value)"
                style="width:110px;border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;">`;
 
@@ -14773,12 +14836,12 @@
             <td id="eg-slab-band-${idx}" style="padding:8px 10px;font-weight:600;color:#0f172a;white-space:nowrap;">${escapePlotHtml(bandText)}</td>
             <td style="padding:8px 10px;">${limitCellHtml}</td>
             <td style="padding:8px 10px;">
-              <input type="number" id="eg-slab-rebate-${idx}" min="0" max="100" step="0.5" value="${rebatePct}"
+              <input type="number" id="eg-slab-rebate-${idx}" data-allow-decimal="true" min="0" max="100" step="0.01" value="${rebatePct}"
                 oninput="handleRebateSlabChange(${idx}, 'rebatePct', this.value)"
                 style="width:92px;border:1px solid #cbd5e1;border-radius:4px;padding:5px 8px;font-size:12px;font-weight:700;font-family:monospace;color:#0f172a;background:#ffffff;">
             </td>
             <td id="eg-slab-pay-${idx}" style="padding:8px 10px;text-align:center;font-weight:700;font-family:monospace;color:#0f766e;">
-              ${Number.isInteger(payPct) ? payPct : payPct.toFixed(2)}%
+              ${formatSlabPctText(payPct)}
             </td>
           </tr>
         `;
@@ -14812,17 +14875,17 @@
 
       const parsed = parseFloat(val);
       if (field === 'maxAcres') {
-        slabs[idx].maxAcres = Number.isFinite(parsed) ? parsed : 0;
+        slabs[idx].maxAcres = Number.isFinite(parsed) ? Number(parsed.toFixed(2)) : 0;
         slabs.forEach((_, j) => {
           const bandCell = document.getElementById(`eg-slab-band-${j}`);
           if (bandCell) bandCell.textContent = getSlabBandLabel(slabs, j);
         });
       } else if (field === 'rebatePct') {
-        const pct = Number.isFinite(parsed) ? parsed : 0;
+        const pct = Number.isFinite(parsed) ? Number(parsed.toFixed(2)) : 0;
         slabs[idx].rebatePct = pct;
-        const payPct = Math.max(0, Math.min(100, 100 - pct));
+        const payPct = Math.max(0, Math.min(100, Number((100 - pct).toFixed(2))));
         const payEl = document.getElementById(`eg-slab-pay-${idx}`);
-        if (payEl) payEl.textContent = `${Number.isInteger(payPct) ? payPct : payPct.toFixed(2)}%`;
+        if (payEl) payEl.textContent = formatSlabPctText(payPct);
       }
     }
 
@@ -14837,7 +14900,7 @@
         const pctRaw = pctEl && pctEl.value !== undefined && pctEl.value !== null
           ? String(pctEl.value).trim()
           : (draftSlabsFallback?.[i]?.rebatePct !== undefined ? String(draftSlabsFallback[i].rebatePct) : '');
-        const pct = Number(pctRaw);
+        const pct = parseFloat(pctRaw);
 
         if (pctRaw === '' || !Number.isFinite(pct) || pct < 0 || pct > 100) {
           if (pctEl) {
@@ -14856,7 +14919,7 @@
           const maxRaw = maxEl && maxEl.value !== undefined && maxEl.value !== null
             ? String(maxEl.value).trim()
             : (draftSlabsFallback?.[i]?.maxAcres !== undefined && draftSlabsFallback?.[i]?.maxAcres !== null ? String(draftSlabsFallback[i].maxAcres) : '');
-          maxAc = Number(maxRaw);
+          maxAc = parseFloat(maxRaw);
 
           if (maxRaw === '' || !Number.isFinite(maxAc) || maxAc <= 0 || maxAc <= prev) {
             if (maxEl) {
@@ -14871,7 +14934,7 @@
           prev = maxAc;
         }
 
-        nextSlabs.push({ maxAcres: isLast ? null : Number(maxAc.toFixed(2)), rebatePct: pct });
+        nextSlabs.push({ maxAcres: isLast ? null : Number(maxAc.toFixed(2)), rebatePct: Number(pct.toFixed(2)) });
       }
 
       return { ok: true, slabs: nextSlabs, message: '' };
@@ -15881,7 +15944,7 @@
             </div>
             <div class="text-xs text-slate-600 pt-1">Proposed Capital Outlay:</div>
             <div class="font-extrabold text-emerald-800 text-xs sm:text-[13px] font-mono" id="modal-review-outlay">₹
-              32,360,000.00</div>
+              32,360,000</div>
           </div>
 
           <!-- Card 3: Upfront Liability -->
@@ -15890,7 +15953,7 @@
               Liability</span>
             <div class="text-[11px] text-emerald-800">Application Fee + 25% Advance EMD:</div>
             <div class="font-extrabold text-emerald-950 text-sm sm:text-base font-mono pt-1" id="modal-review-upfront">₹
-              6,135,000.00</div>
+              6,135,000</div>
             <span class="text-[10px] text-emerald-700 block">Non-refundable Fee + 25% Premium Advance</span>
           </div>
 
