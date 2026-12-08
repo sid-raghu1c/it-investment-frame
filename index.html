@@ -19,7 +19,7 @@
       const isIntegerField = (el) => {
         if (!el || el.tagName !== 'INPUT') return false;
         if (el.getAttribute('data-allow-decimal') === 'true' ||
-            (el.id && (el.id.startsWith('eg-slab-max-') || el.id.startsWith('eg-slab-rebate-')))) {
+          (el.id && (el.id.startsWith('eg-slab-max-') || el.id.startsWith('eg-slab-rebate-')))) {
           return false;
         }
         return el.type === 'number' || el.getAttribute('data-integer-only') === 'true';
@@ -154,7 +154,7 @@
           },
           'IT Park Indore': {
             label: 'IT Park Indore',
-            parkAliases: ['Crystal IT Park, Indore', 'IT Park Sinhasa, Indore', 'IT Park Indore'],
+            parkAliases: ['IT Park Sinhasa, Indore', 'IT Park Indore'],
             guidelineRatePerAcre: 16194332,
             devRatePerAcre: 3484800,
             isConfigured: true
@@ -254,11 +254,11 @@
         if (!raw) return getDefaultGuidelinesMaster();
         const parsed = JSON.parse(raw);
         if (!localStorage.getItem('mpsedc_slab_decimals_restored_v1') &&
-            Array.isArray(parsed?.globalPolicy?.rebateSlabs) &&
-            parsed.globalPolicy.rebateSlabs.length === 4 &&
-            parsed.globalPolicy.rebateSlabs[0]?.maxAcres === 1 &&
-            parsed.globalPolicy.rebateSlabs[1]?.maxAcres === 2 &&
-            parsed.globalPolicy.rebateSlabs[2]?.maxAcres === 5) {
+          Array.isArray(parsed?.globalPolicy?.rebateSlabs) &&
+          parsed.globalPolicy.rebateSlabs.length === 4 &&
+          parsed.globalPolicy.rebateSlabs[0]?.maxAcres === 1 &&
+          parsed.globalPolicy.rebateSlabs[1]?.maxAcres === 2 &&
+          parsed.globalPolicy.rebateSlabs[2]?.maxAcres === 5) {
           parsed.globalPolicy.rebateSlabs = getDefaultGuidelinesMaster().globalPolicy.rebateSlabs;
           localStorage.setItem('mpsedc_slab_decimals_restored_v1', '1');
           localStorage.setItem(STORAGE_KEYS.GUIDELINES, JSON.stringify(sanitizeGuidelinesMaster(parsed)));
@@ -280,6 +280,16 @@
 
     window.guidelinesMaster = loadPersistedGuidelines();
 
+    function normalizeLegacyParkName(raw, fallback = 'IT Park Sinhasa, Indore') {
+      const clean = String(raw || '').trim();
+      if (!clean) return fallback;
+      const lower = clean.toLowerCase();
+      if (lower.includes('indore') && !lower.includes('sinhasa') && lower !== 'it park indore') {
+        return 'IT Park Sinhasa, Indore';
+      }
+      return clean;
+    }
+
     function resolveGuidelinesCampusKey(parkNameOrKey) {
       const gm = window.guidelinesMaster || getDefaultGuidelinesMaster();
       const raw = String(parkNameOrKey || '').trim();
@@ -292,7 +302,7 @@
       if (lower.includes('bhopal') || lower.includes('badwai')) return 'IT Park Bhopal';
       if (lower.includes('jabalpur') || lower.includes('purva')) return 'IT Park Jabalpur';
       if (lower.includes('gwalior') || lower.includes('malanpur')) return 'IT Park Gwalior';
-      if (lower.includes('indore') || lower.includes('sinhasa') || lower.includes('crystal')) return 'IT Park Indore';
+      if (lower.includes('indore') || lower.includes('sinhasa')) return 'IT Park Indore';
       return 'IT Park Indore';
     }
 
@@ -1460,7 +1470,7 @@
 
       // 1. Plot & Location Parameters
       const plotId = document.getElementById('plot-id-display')?.textContent?.trim() || (currentSelectedPlot?.id) || 'Plot ITP-IND-201';
-      const itPark = document.getElementById('plot-area-display')?.textContent?.trim() || (currentSelectedPlot?.parkName) || 'Crystal IT Park, Indore';
+      const itPark = document.getElementById('plot-area-display')?.textContent?.trim() || (currentSelectedPlot?.parkName) || 'IT Park Sinhasa, Indore';
       const purpose = document.getElementById('plot-purpose-display')?.textContent?.replace('Purpose:', '')?.trim() || (currentSelectedPlot?.purpose) || 'IT/ITeS/ESDM/Data Centre/Edge Data Centre';
       const landType = currentSelectedPlot?.landType || document.getElementById('plot-land-type-display')?.textContent?.trim() || 'EOI Allotment';
       const plotSize = currentSelectedPlot?.sizeSqFt ? `${currentSelectedPlot.sizeSqFt.toLocaleString('en-IN')} Sq.Ft.` : '50,000 Sq.Ft.';
@@ -2189,7 +2199,7 @@
         const fullDateTime = `${dateFormatted} ${timeFormatted}`;
 
         const plotNoStr = (document.getElementById('plot-id-display')?.textContent?.trim() || 'Plot ITP-IND-201').replace(/^Plot\s+/i, '');
-        const itParkStr = document.getElementById('plot-area-display')?.textContent?.trim() || 'Crystal IT Park, Indore';
+        const itParkStr = document.getElementById('plot-area-display')?.textContent?.trim() || 'IT Park Sinhasa, Indore';
         const landTypeStr = currentSelectedPlot?.landType || document.getElementById('plot-land-type-display')?.textContent?.trim() || 'EOI Allotment';
         const projectTypeStr = `${itParkStr} (${plotNoStr})`;
         const upfrontStr = document.getElementById('plot-app-plus-advance-display')?.textContent?.trim() || '₹ 6,135,000';
@@ -2327,7 +2337,7 @@
           signatory: 'Satya Vishwakarma',
           cin: 'U29299MP2021PTC012342',
           plotNo: 'Plot ITP-IND-201',
-          itPark: 'Crystal IT Park (Indore)',
+          itPark: 'IT Park Sinhasa, Indore',
           projectType: 'Industrial (Plot ITP-IND-201)',
           submissionDate: '29/09/2026 23:07 IST',
           createdDate: '29/09/2026',
@@ -4268,10 +4278,10 @@
                   <span class="text-xs font-medium text-slate-500 leading-tight block mb-1">IT
                     Park:</span>
                   <div class="text-[13px] md:text-[14px] font-bold text-slate-900 leading-tight" id="plot-area-display">
-                    Crystal IT Park, Indore</div>
+                    IT Park Sinhasa, Indore</div>
                 </div>
-                <span class="text-[10.5px] text-slate-400 leading-none mt-1.5 block" id="plot-loc-display">Crystal IT
-                  Park, Indore, M.P.</span>
+                <span class="text-[10.5px] text-slate-400 leading-none mt-1.5 block" id="plot-loc-display">IT Park
+                  Sinhasa, Indore, M.P.</span>
               </div>
 
               <!-- Box 2: Plot No. & Purpose -->
@@ -4732,7 +4742,8 @@
                     <label for="unit-emp-count" class="block text-xs font-bold text-slate-800 mb-1">No. of
                       Employees
                       (Current)</label>
-                    <input id="unit-emp-count" type="number" min="0" step="1" placeholder="Enter current employee headcount"
+                    <input id="unit-emp-count" type="number" min="0" step="1"
+                      placeholder="Enter current employee headcount"
                       class="h-10 px-3 py-2 text-xs md:text-sm border border-slate-300 rounded-md w-full text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                   </div>
                   <div>
@@ -4775,13 +4786,14 @@
                   <div class="grid">
                     <div class="field">
                       <label for="dev-bua">Total Built-Up Area Proposed (Sq.Ft.) <span class="req">*</span></label>
-                      <input class="form-input font-medium" id="dev-bua" type="number" min="0" step="1" placeholder="e.g., 200000"
-                        value="">
+                      <input class="form-input font-medium" id="dev-bua" type="number" min="0" step="1"
+                        placeholder="e.g., 200000" value="">
                     </div>
                     <div class="field">
                       <label for="dev-inv">Total Proposed Investment (excluding land) in ₹<span
                           class="req">*</span></label>
-                      <input class="form-input font-medium" id="dev-inv" type="number" min="0" step="1" placeholder="e.g., 4500000000" value="">
+                      <input class="form-input font-medium" id="dev-inv" type="number" min="0" step="1"
+                        placeholder="e.g., 4500000000" value="">
                     </div>
                   </div>
                 </div>
@@ -5060,21 +5072,24 @@
                         <label for="fin-equity" class="block text-xs font-bold text-slate-800 mb-1">
                           Promoter Equity / Internal Accruals (₹) <span class="text-red-600">*</span>
                         </label>
-                        <input id="fin-equity" type="number" min="0" step="1" placeholder="0" oninput="calculateProjectFinancials()"
+                        <input id="fin-equity" type="number" min="0" step="1" placeholder="0"
+                          oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
                       <div>
                         <label for="fin-loan" class="block text-xs font-bold text-slate-800 mb-1">
                           Term Loan from Bank (₹)
                         </label>
-                        <input id="fin-loan" type="number" min="0" step="1" placeholder="0" oninput="calculateProjectFinancials()"
+                        <input id="fin-loan" type="number" min="0" step="1" placeholder="0"
+                          oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
                       <div>
                         <label for="fin-other" class="block text-xs font-bold text-slate-800 mb-1">
                           Other Sources (₹)
                         </label>
-                        <input id="fin-other" type="number" min="0" step="1" placeholder="0" oninput="calculateProjectFinancials()"
+                        <input id="fin-other" type="number" min="0" step="1" placeholder="0"
+                          oninput="calculateProjectFinancials()"
                           class="h-10 px-3 rounded-md border border-slate-300 w-full text-xs md:text-sm text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                       </div>
                     </div>
@@ -7203,8 +7218,8 @@
                           <th style="padding:9px 10px;text-align:center;font-weight:700;white-space:nowrap;">S. No.</th>
                           <th style="padding:9px 10px;text-align:left;font-weight:700;white-space:nowrap;">IT Park Name
                           </th>
-                          <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">Guideline
-                            Rate / Acre (&#8377;)</th>
+                          <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">Land Premium
+                            Charges / Acre (&#8377;)</th>
                           <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">Development
                             Charges / Acre (&#8377;)</th>
                           <th style="padding:9px 10px;text-align:right;font-weight:700;white-space:nowrap;">Maintenance
@@ -8171,7 +8186,9 @@
     function sanitizePlotRecord(p) {
       if (!p || typeof p !== 'object') return null;
       const plotNo = String(p.plotNo || p.id || '').trim();
-      const itPark = String(p.itPark || p.park || 'Crystal IT Park, Indore').trim();
+      const itPark = typeof normalizeLegacyParkName === 'function'
+        ? normalizeLegacyParkName(p.itPark || p.park, 'IT Park Sinhasa, Indore')
+        : String(p.itPark || p.park || 'IT Park Sinhasa, Indore').trim();
       if (!plotNo) return null;
       return {
         ...p,
@@ -8194,7 +8211,11 @@
           return [];
         }
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed.map(sanitizePlotRecord).filter(Boolean) : [];
+        const cleaned = Array.isArray(parsed) ? parsed.map(sanitizePlotRecord).filter(Boolean) : [];
+        if (Array.isArray(parsed) && JSON.stringify(cleaned) !== raw) {
+          localStorage.setItem(STORAGE_KEYS.PLOTS, JSON.stringify(cleaned));
+        }
+        return cleaned;
       } catch (e) {
         return [];
       }
@@ -9016,7 +9037,7 @@
       };
 
       const plotIdStr = plot.id || ("Plot " + (oicPlot ? oicPlot.plotNo : "ITP-IND-201"));
-      const plotAreaStr = plot.area || (oicPlot ? oicPlot.itPark : "Crystal IT Park, Indore");
+      const plotAreaStr = plot.area || (oicPlot ? oicPlot.itPark : "IT Park Sinhasa, Indore");
       const plotAcresVal = Math.max(1, Math.round((plot.sizeAcres !== undefined) ? plot.sizeAcres : (oicPlot && oicPlot.sizeAcres !== undefined ? oicPlot.sizeAcres : (sizeSqFtVal ? (sizeSqFtVal / 43560) : 1))));
       const totalLandAmountVal = premiumVal + devVal + maintVal + leaseVal;
 
@@ -10460,12 +10481,20 @@
 
     function sanitizeApplicationRecord(app) {
       if (!app || typeof app !== 'object' || !app.appNo) return null;
+      const rawPark = String(app.itPark || '').trim();
+      const itPark = typeof normalizeLegacyParkName === 'function'
+        ? normalizeLegacyParkName(rawPark, 'MPSEDC IT Park')
+        : (rawPark || 'MPSEDC IT Park');
+      const plotNo = String(app.plotNo || app.plotKey || '—');
+      const wasMigrated = Boolean(rawPark && rawPark !== itPark);
       return {
         ...app,
         appNo: String(app.appNo),
         orgName: String(app.orgName || 'Applicant Entity'),
-        plotNo: String(app.plotNo || app.plotKey || '—'),
-        itPark: String(app.itPark || 'MPSEDC IT Park'),
+        plotNo,
+        itPark,
+        plotDisplay: wasMigrated ? `${plotNo} • ${itPark}` : app.plotDisplay,
+        projectType: wasMigrated ? `${itPark} (${plotNo})` : app.projectType,
         status: String(app.status || 'Submitted to OIC IT Park'),
         stage: String(app.stage || 'initial_scrutiny'),
         history: Array.isArray(app.history) ? app.history : [],
@@ -10483,7 +10512,11 @@
           return [];
         }
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed.map(sanitizeApplicationRecord).filter(Boolean) : [];
+        const cleaned = Array.isArray(parsed) ? parsed.map(sanitizeApplicationRecord).filter(Boolean) : [];
+        if (Array.isArray(parsed) && JSON.stringify(cleaned) !== raw) {
+          localStorage.setItem(STORAGE_KEYS.APPS, JSON.stringify(cleaned));
+        }
+        return cleaned;
       } catch (e) {
         return [];
       }
@@ -11462,13 +11495,6 @@
     }
 
     const IT_PARK_GIS_PROFILES = {
-      'Crystal IT Park, Indore': {
-        coords: '22.6812° N, 75.8794° E',
-        sector: 'Sector-C, Khandwa Road, Indore',
-        road: '30m Wide Ring-Road Approach (NH-52 Spur)',
-        substation: '33/11 kV Dedicated Grid Substation (West Block)',
-        neighborPlots: ['ITP-IND-199 (Allotted)', 'ITP-IND-200 (Vacant)', 'ITP-IND-202 (Green Zone)']
-      },
       'IT Park Badwai, Bhopal': {
         coords: '23.3189° N, 77.3814° E',
         sector: 'Phase-II Mega ESDM Cluster, Badwai, Bhopal',
@@ -11503,7 +11529,7 @@
       const key = Object.keys(IT_PARK_GIS_PROFILES).find(k =>
         parkName && k.toLowerCase().includes(parkName.split(',')[0].trim().toLowerCase())
       );
-      return IT_PARK_GIS_PROFILES[key || 'Crystal IT Park, Indore'];
+      return IT_PARK_GIS_PROFILES[key || 'IT Park Sinhasa, Indore'];
     }
 
     function adjustScrutinyMapZoom(delta) {
@@ -13395,15 +13421,16 @@
     function getLoaParkOptionsList() {
       const parks = [];
       const addPark = p => {
-        const clean = String(p || '').trim();
+        const clean = typeof normalizeLegacyParkName === 'function'
+          ? normalizeLegacyParkName(p, '')
+          : String(p || '').trim();
         if (clean && !parks.includes(clean)) parks.push(clean);
       };
       (typeof oicPlotInventory !== 'undefined' ? oicPlotInventory : []).forEach(p => addPark(p.itPark || p.park));
       (window.oicLandApplications || []).forEach(a => addPark(a.itPark));
       (typeof FLOAT_TENDER_PARK_CATALOG !== 'undefined' ? FLOAT_TENDER_PARK_CATALOG : [
-        'Crystal IT Park, Indore',
-        'IT Park Badwai, Bhopal',
         'IT Park Sinhasa, Indore',
+        'IT Park Badwai, Bhopal',
         'IT Park Purva, Jabalpur',
         'IT Park Ganga Malanpur, Gwalior'
       ]).forEach(addPark);
@@ -14309,18 +14336,13 @@
     // OIC IT PARK - FLOAT E-bidding FOR EOI ENGINE (#view-oic-float-tender)
     // =========================================================================
     const FLOAT_TENDER_PARK_CATALOG = [
-      'Crystal IT Park, Indore',
-      'IT Park Badwai, Bhopal',
       'IT Park Sinhasa, Indore',
+      'IT Park Badwai, Bhopal',
       'IT Park Purva, Jabalpur',
       'IT Park Ganga Malanpur, Gwalior'
     ];
 
     const FLOAT_TENDER_PRESET_PLOTS = {
-      'Crystal IT Park, Indore': [
-        { plotNo: 'ITP-IND-201', plotName: 'ITP-IND-201-A', sizeAcres: 3, purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre' },
-        { plotNo: 'ITP-IND-202', plotName: 'ITP-IND-202-B', sizeAcres: 1, purpose: 'IT/ITeS Software Development' }
-      ],
       'IT Park Badwai, Bhopal': [
         { plotNo: 'ITP-BHP-108', plotName: 'ITP-BHP-108-A', sizeAcres: 1, purpose: 'Edge Data Centre / Cloud Infrastructure' },
         { plotNo: 'ITP-BHP-109', plotName: 'ITP-BHP-109-B', sizeAcres: 2, purpose: 'IT/ITeS & ESDM Manufacturing' }
@@ -14400,7 +14422,9 @@
       if (!parkSel) return;
 
       const prevPark = parkSel.value;
-      const inventoryParks = (oicPlotInventory || []).map(p => p.itPark || p.park).filter(Boolean);
+      const inventoryParks = (oicPlotInventory || [])
+        .map(p => (typeof normalizeLegacyParkName === 'function' ? normalizeLegacyParkName(p.itPark || p.park, '') : (p.itPark || p.park)))
+        .filter(Boolean);
       const uniqueParks = Array.from(new Set([...inventoryParks, ...FLOAT_TENDER_PARK_CATALOG]));
 
       parkSel.innerHTML = `<option value="">-- Select IT Park --</option>` +
@@ -15517,9 +15541,9 @@
             ITP-IND-201</b>
         </div>
         <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed #cbd5e1;">
-          <span style="color:#64748b;">IT Park:</span><b id="doneItPark" style="color:#0f172a;">Crystal IT
-            Park
-            (Indore)</b>
+          <span style="color:#64748b;">IT Park:</span><b id="doneItPark" style="color:#0f172a;">IT Park
+            Sinhasa,
+            Indore</b>
         </div>
         <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed #cbd5e1;">
           <span style="color:#64748b;">Applicant Track:</span><b id="doneTrack" style="color:#0f172a;">Unit
@@ -15928,7 +15952,7 @@
               Park</span>
             <div class="font-extrabold text-slate-900 text-sm" id="modal-review-plot-no">Plot ITP-IND-201
             </div>
-            <div class="text-slate-600 text-xs font-semibold" id="modal-review-it-park">Crystal IT Park,
+            <div class="text-slate-600 text-xs font-semibold" id="modal-review-it-park">IT Park Sinhasa,
               Indore</div>
             <span class="inline-block bg-blue-100 text-blue-800 font-semibold px-2 py-0.5 rounded text-[10px]"
               id="modal-review-land-type">EOI Allotment (IT/ITeS)</span>
