@@ -3981,7 +3981,7 @@
           <a href="javascript:void(0)" onclick="switchView('oic-edit-guidelines')" id="nav-oic-edit-guidelines"
             style="padding-left:28px;position:relative">
             <span class="i">&#9881;</span>
-            <span style="font-size:13px;font-weight:600">Edit Guidelines Calculation</span>
+            <span style="font-size:13px;font-weight:600">Update Guidelines Calculation</span>
           </a>
           <a href="javascript:void(0)" onclick="switchView('oic-float-tender')" id="nav-oic-float-tender"
             style="padding-left:28px;position:relative">
@@ -7000,7 +7000,7 @@
       </div>
 
       <!-- ========================================================================= -->
-      <!-- VIEW 6D: OIC IT PARK - EDIT GUIDELINES CALCULATION (#view-oic-edit-guidelines) -->
+      <!-- VIEW 6D: OIC IT PARK - Update Guidelines Calculation (#view-oic-edit-guidelines) -->
       <!-- Campus-Specific Tariffs, Global Fees & Unified Rebate Slabs               -->
       <!-- ========================================================================= -->
       <div id="view-oic-edit-guidelines" class="hidden flex-1"
@@ -7011,7 +7011,7 @@
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
             <div>
               <h2 style="font-size:20px;font-weight:800;color:#0f172a;margin:0;line-height:1.3;">
-                Edit Guidelines Calculation
+                Update Guidelines Calculation
               </h2>
 
 
@@ -9368,8 +9368,8 @@
       } else if (viewName === 'oic-edit-guidelines') {
         window.currentActiveRole = 'OIC_IT_PARK';
         if (oicEditGuidelines) oicEditGuidelines.classList.remove('hidden');
-        if (heroSub) heroSub.innerHTML = '<span>Plot Management &gt;&gt; Edit Guidelines Calculation</span><span>&#8681; Campus Tariffs &amp; Unified Rebate Matrix</span>';
-        if (heroH1) heroH1.textContent = 'Authority Dashboard - Edit Guidelines Calculation';
+        if (heroSub) heroSub.innerHTML = '<span>Plot Management &gt;&gt; Update Guidelines Calculation</span><span>&#8681; Campus Tariffs &amp; Unified Rebate Matrix</span>';
+        if (heroH1) heroH1.textContent = 'Authority Dashboard - Update Guidelines Calculation';
         if (userPillName) userPillName.textContent = 'OIC IT Park';
         if (userBoxOic) userBoxOic.classList.remove('hidden');
         if (navOic) navOic.classList.remove('hidden');
@@ -9896,7 +9896,7 @@
       const selectedCampusKey = typeof resolveGuidelinesCampusKey === 'function' ? resolveGuidelinesCampusKey(itPark) : '';
       const selectedCampus = selectedCampusKey ? window.guidelinesMaster?.campuses?.[selectedCampusKey] : null;
       if (selectedCampus && selectedCampus.isConfigured === false) {
-        showToast(`${selectedCampusKey} tariffs are pending notification. Please configure rates under Plot -> Edit Guidelines Calculation first.`, "error");
+        showToast(`${selectedCampusKey} tariffs are pending notification. Please configure rates under Plot -> Update Guidelines Calculation first.`, "error");
         return;
       }
 
@@ -14718,7 +14718,7 @@
     }
 
     // =========================================================================
-    // OIC IT PARK - EDIT GUIDELINES CALCULATION (#view-oic-edit-guidelines)
+    // OIC IT PARK - Update Guidelines Calculation (#view-oic-edit-guidelines)
     // =========================================================================
     window.egWorkingDraft = null;
     window.egSelectedCampusKey = 'IT Park Indore';
