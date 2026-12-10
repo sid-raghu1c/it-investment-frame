@@ -4774,97 +4774,90 @@
               <span>&larr;</span><span>Back to Pending List</span>
             </button>
           </div>
-          <!-- Header Dropdown Trigger ("World123" / "OIC IT Park" / "Subsidy Admin") -->
-          <div class="relative" style="position: relative; display: inline-block;">
-            <span class="pill" id="user-menu-btn" onclick="toggleUserDropdown(event)"
-              style="cursor: pointer; user-select: none;">
-              <i></i><span id="user-pill-name">World123</span><span id="user-pill-chevron"
-                style="font-size: 11px; margin-left: 4px;">▾</span>
-            </span>
-            <!-- Cloud Sync Status Pill + Header Dropdown Trigger ("World123" / "OIC IT Park" / "Subsidy Admin") -->
-            <div style="display:flex;align-items:center;gap:10px;">
-              <button type="button" id="shared-sync-status-btn" onclick="openSharedSyncConfigModal()"
-                style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);color:#ffffff;padding:5px 11px;border-radius:9999px;font-size:11.5px;font-weight:600;cursor:pointer;"
-                title="Configure Shared Cloud DB URL for cross-device sync">
-                <span id="shared-sync-dot"
-                  style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;"></span>
-                <span id="shared-sync-label">Local Cache</span>
-              </button>
-              <div class="relative" style="position: relative; display: inline-block;">
-                <span class="pill" id="user-menu-btn" onclick="toggleUserDropdown(event)"
-                  style="cursor: pointer; user-select: none;">
-                  <i></i><span id="user-pill-name">World123</span><span id="user-pill-chevron"
-                    style="font-size: 11px; margin-left: 4px;">▾</span>
-                </span>
-                <!-- Dropdown Menu Container -->
-                <div id="user-dropdown-menu" class="hidden"
-                  style="position: absolute; right: 0; top: calc(100% + 8px); width: 235px; background: #ffffff; border-radius: 6px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.25), 0 8px 10px -6px rgba(0,0,0,0.15); border: 1px solid #e5e7eb; z-index: 1000; overflow: hidden; padding: 4px 0; color: #2b2f38;">
-                  <div
-                    style="padding: 8px 14px; border-bottom: 1px solid #f1f5f9; font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
-                    Switch Portal View</div>
-                  <a href="javascript:void(0)" onclick="selectRoleView('dashboard')" class="dropdown-item"
-                    style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 600;">
-                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981;"></span>
-                    <span>Investor Dashboard (World123)</span>
-                  </a>
-                  <a href="javascript:void(0)" onclick="selectRoleView('oic-it-park')" class="dropdown-item"
-                    style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 600;">
-                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #3b82f6;"></span>
-                    <span>OIC IT Park (Oicitpark)</span>
-                  </a>
-                  <a href="javascript:void(0)" onclick="selectRoleView('subsidy-dashboard')" class="dropdown-item"
-                    id="role-opt-subsidy-admin"
-                    style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 600;">
-                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #0284c7;"></span>
-                    <span>Subsidy Admin (SubsidyAdmin)</span>
-                  </a>
-                  <div style="border-top: 1px solid #f1f5f9; margin: 2px 0;"></div>
-                  <a href="javascript:void(0)" onclick="selectRoleView('FINANCE_ADMIN')" class="dropdown-item"
-                    style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: #334155; text-decoration: none; font-size: 12.5px; font-weight: 600;">
-                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #7c3aed;"></span>
-                    <span>Finance Admin</span>
-                  </a>
-                  <a href="javascript:void(0)" onclick="selectRoleView('ED')" class="dropdown-item"
-                    style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: #334155; text-decoration: none; font-size: 12.5px; font-weight: 600;">
-                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #d97706;"></span>
-                    <span>Executive Director (ED)</span>
-                  </a>
-                  <a href="javascript:void(0)" onclick="selectRoleView('MD')" class="dropdown-item"
-                    style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: #334155; text-decoration: none; font-size: 12.5px; font-weight: 600;">
-                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #059669;"></span>
-                    <span>Managing Director (MD)</span>
-                  </a>
-                  <div style="border-top: 1px solid #e2e8f0; margin-top: 4px; padding: 6px 12px; background: #f8fafc;">
-                    <button type="button" onclick="resetDemoState()"
-                      style="width: 100%; text-align: left; font-size: 11.5px; font-weight: 700; color: #b91c1c; background: transparent; border: none; cursor: pointer; padding: 3px 2px;">
-                      &#8634; Reset Demo State
-                    </button>
-                  </div>
+          <!-- Cloud Sync Status Pill + Header Dropdown Trigger ("World123" / "OIC IT Park" / "Subsidy Admin") -->
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" id="shared-sync-status-btn" onclick="openSharedSyncConfigModal()"
+              style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);color:#ffffff;padding:5px 11px;border-radius:9999px;font-size:11.5px;font-weight:600;cursor:pointer;"
+              title="Configure Shared Cloud DB URL for cross-device sync">
+              <span id="shared-sync-dot"
+                style="width:8px;height:8px;border-radius:50%;background:#94a3b8;display:inline-block;"></span>
+              <span id="shared-sync-label">Local Cache</span>
+            </button>
+            <div class="relative" style="position: relative; display: inline-block;">
+              <span class="pill" id="user-menu-btn" onclick="toggleUserDropdown(event)"
+                style="cursor: pointer; user-select: none;">
+                <i></i><span id="user-pill-name">World123</span><span id="user-pill-chevron"
+                  style="font-size: 11px; margin-left: 4px;">▾</span>
+              </span>
+              <!-- Dropdown Menu Container -->
+              <div id="user-dropdown-menu" class="hidden"
+                style="position: absolute; right: 0; top: calc(100% + 8px); width: 235px; background: #ffffff; border-radius: 6px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.25), 0 8px 10px -6px rgba(0,0,0,0.15); border: 1px solid #e5e7eb; z-index: 1000; overflow: hidden; padding: 4px 0; color: #2b2f38;">
+                <div
+                  style="padding: 8px 14px; border-bottom: 1px solid #f1f5f9; font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+                  Switch Portal View</div>
+                <a href="javascript:void(0)" onclick="selectRoleView('dashboard')" class="dropdown-item"
+                  style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 600;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981;"></span>
+                  <span>Investor Dashboard (World123)</span>
+                </a>
+                <a href="javascript:void(0)" onclick="selectRoleView('oic-it-park')" class="dropdown-item"
+                  style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 600;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: #3b82f6;"></span>
+                  <span>OIC IT Park (Oicitpark)</span>
+                </a>
+                <a href="javascript:void(0)" onclick="selectRoleView('subsidy-dashboard')" class="dropdown-item"
+                  id="role-opt-subsidy-admin"
+                  style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 600;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: #0284c7;"></span>
+                  <span>Subsidy Admin (SubsidyAdmin)</span>
+                </a>
+                <div style="border-top: 1px solid #f1f5f9; margin: 2px 0;"></div>
+                <a href="javascript:void(0)" onclick="selectRoleView('FINANCE_ADMIN')" class="dropdown-item"
+                  style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: #334155; text-decoration: none; font-size: 12.5px; font-weight: 600;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: #7c3aed;"></span>
+                  <span>Finance Admin</span>
+                </a>
+                <a href="javascript:void(0)" onclick="selectRoleView('ED')" class="dropdown-item"
+                  style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: #334155; text-decoration: none; font-size: 12.5px; font-weight: 600;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: #d97706;"></span>
+                  <span>Executive Director (ED)</span>
+                </a>
+                <a href="javascript:void(0)" onclick="selectRoleView('MD')" class="dropdown-item"
+                  style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; color: #334155; text-decoration: none; font-size: 12.5px; font-weight: 600;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: #059669;"></span>
+                  <span>Managing Director (MD)</span>
+                </a>
+                <div style="border-top: 1px solid #e2e8f0; margin-top: 4px; padding: 6px 12px; background: #f8fafc;">
+                  <button type="button" onclick="resetDemoState()"
+                    style="width: 100%; text-align: left; font-size: 11.5px; font-weight: 700; color: #b91c1c; background: transparent; border: none; cursor: pointer; padding: 3px 2px;">
+                    &#8634; Reset Demo State
+                  </button>
                 </div>
               </div>
             </div>
           </div>
-          <div id="hero-standard-content">
-            <h1>IT Investment Portal 2.0</h1>
-            <div class="sub" id="hero-sub"><span>Investor Dashboard</span><span>&#8681; Investment Policy, 2023</span>
-            </div>
-          </div>
-          <div id="hero-scrutiny-content"
-            class="hidden pt-4 pb-1 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <div class="text-2xl sm:text-[28px] font-bold text-white leading-tight">Application Type</div>
-              <div id="scrutiny-hero-type" class="text-sm sm:text-[15px] text-blue-100 font-semibold mt-1">EOI Allotment
-              </div>
-            </div>
-            <div class="sm:text-right">
-              <div class="text-2xl sm:text-[28px] font-bold text-white leading-tight">Application Number</div>
-              <div id="scrutiny-hero-appno" class="text-sm sm:text-[15px] text-blue-100 font-mono font-bold mt-1">
-                APP-2026-EOI-101</div>
-            </div>
+        </div>
+        <div id="hero-standard-content">
+          <h1>IT Investment Portal 2.0</h1>
+          <div class="sub" id="hero-sub"><span>Investor Dashboard</span><span>&#8681; Investment Policy, 2023</span>
           </div>
         </div>
+        <div id="hero-scrutiny-content"
+          class="hidden pt-4 pb-1 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <div class="text-2xl sm:text-[28px] font-bold text-white leading-tight">Application Type</div>
+            <div id="scrutiny-hero-type" class="text-sm sm:text-[15px] text-blue-100 font-semibold mt-1">EOI Allotment
+            </div>
+          </div>
+          <div class="sm:text-right">
+            <div class="text-2xl sm:text-[28px] font-bold text-white leading-tight">Application Number</div>
+            <div id="scrutiny-hero-appno" class="text-sm sm:text-[15px] text-blue-100 font-mono font-bold mt-1">
+              APP-2026-EOI-101</div>
+          </div>
+        </div>
+      </div>
 
-        <!-- VIEW 1: DASHBOARD (EXACT WIREFRAME - 100% REAL STORED DATA) -->
+      <!-- VIEW 1: DASHBOARD (EXACT WIREFRAME - 100% REAL STORED DATA) -->
         <div class="wrap" id="view-dashboard">
           <div class="grid">
             <div class="k" id="inv-kpi-draft" onclick="selectInvestorKpi(this, 'draft')"><b>Draft</b><span
@@ -10588,6 +10581,16 @@
       const dev = parseFloat(document.getElementById('input-dev')?.value) || 0;
       const maint = parseFloat(document.getElementById('input-maint')?.value) || 0;
       const lease = parseFloat(document.getElementById('input-lease')?.value) || 0;
+      const appCharges = parseFloat(document.getElementById('input-app-charges')?.value) || roundHalfUpRs(gp.appFeeEoi ?? 10000);
+
+      const emdPct = Number(gp.advancePremiumPct ?? 25);
+      const totalLandAmount = roundHalfUpRs(premium + dev + maint + lease);
+      const advance = roundHalfUpRs(premium * (emdPct / 100));
+
+      const advLbl = document.getElementById('add-plot-advance-label');
+      if (advLbl) advLbl.textContent = `Advance Premium (${emdPct}% of Land Premium):`;
+
+      const sqmHint = document.getElementById('sqm-calc-hint');
       if (sqmHint) sqmHint.textContent = sizeAcres > 0 ? `${formatAcres(sizeAcres)} (~${Math.round(sizeAcres * 43560).toLocaleString()} sq. ft.)` : 'Enter plot size in Acres';
 
       const totalEl = document.getElementById('preview-calc-total');
