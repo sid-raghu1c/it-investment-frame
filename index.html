@@ -6909,21 +6909,15 @@
             <form id="float-tender-form" onsubmit="submitFloatTenderForm(event)"
               style="display:flex;flex-direction:column;gap:16px;" novalidate>
 
-              <!-- Row 1: Select IT Park * + Get Details -->
+              <!-- Row 1: Select IT Park * -->
               <div>
                 <label for="ft-it-park"
                   style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:6px;">
                   Select IT Park <span style="color:#ef4444;">*</span>
                 </label>
-                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
-                  <select id="ft-it-park" onchange="handleFloatTenderParkChange()"
-                    style="flex:1;min-width:220px;border:1px solid #cbd5e1;border-radius:5px;padding:8px 12px;font-size:13px;color:#1e293b;background:#ffffff;outline:none;">
-                  </select>
-                  <button type="button" id="ft-get-details-btn" onclick="loadFloatTenderPlotDetails(true)"
-                    style="background:#29415c;color:#ffffff;font-size:12.5px;font-weight:600;padding:9px 18px;border-radius:5px;border:0;cursor:pointer;white-space:nowrap;">
-                    Get Details
-                  </button>
-                </div>
+                <select id="ft-it-park" onchange="handleFloatTenderParkChange()"
+                  style="width:100%;border:1px solid #cbd5e1;border-radius:5px;padding:8px 12px;font-size:13px;color:#1e293b;background:#ffffff;outline:none;">
+                </select>
                 <div id="ft-park-err" class="hidden"
                   style="color:#dc2626;font-size:11px;font-weight:600;margin-top:4px;">Please select an IT Park.</div>
               </div>
@@ -13545,7 +13539,8 @@
       Object.entries(defaultBorders).forEach(([id, borderCol]) => {
         const el = document.getElementById(id);
         if (el) {
-          el.style.borderColor = borderCol;
+          const isLocked = (id === 'loa-updated-premium-input') && Boolean(el.readOnly || el.disabled);
+          el.style.borderColor = isLocked ? '#cbd5e1' : borderCol;
           el.style.boxShadow = '';
         }
       });
@@ -13783,17 +13778,24 @@
         ? parseLoaCurrency(app.oldLandPremium ?? app.baseLandPremium ?? app.landPremium)
         : parseLoaCurrency(plotRec?.premium);
 
+      const resolvedPark = app?.itPark || plotRec?.itPark || window.currentLoaItPark || '';
+      const resolvedPlot = app?.plotNo || app?.plotKey || plotRec?.plotNo || window.currentLoaPlotNo || '';
+      const allotmentType = resolveLoaAllotmentType(app, plotRec, resolvedPark, resolvedPlot);
+      const isMegaProject = allotmentType.toLowerCase().includes('mega');
+
       let effectivePremium = oldPremium;
-      const rawStr = String(updatedInputRaw !== undefined ? updatedInputRaw : (document.getElementById('loa-updated-premium-input')?.value ?? '')).trim();
-      if (rawStr !== '') {
-        const parsed = parseFloat(rawStr);
-        if (Number.isFinite(parsed) && parsed >= 0) {
-          effectivePremium = parsed;
-        }
-      } else if (app && app.updatedLandPremium !== undefined && app.updatedLandPremium !== null && app.updatedLandPremium !== '' && updatedInputRaw === undefined) {
-        const savedUpd = parseFloat(app.updatedLandPremium);
-        if (Number.isFinite(savedUpd) && savedUpd >= 0) {
-          effectivePremium = savedUpd;
+      if (!isMegaProject) {
+        const rawStr = String(updatedInputRaw !== undefined ? updatedInputRaw : (document.getElementById('loa-updated-premium-input')?.value ?? '')).trim();
+        if (rawStr !== '') {
+          const parsed = parseFloat(rawStr);
+          if (Number.isFinite(parsed) && parsed >= 0) {
+            effectivePremium = parsed;
+          }
+        } else if (app && app.updatedLandPremium !== undefined && app.updatedLandPremium !== null && app.updatedLandPremium !== '' && updatedInputRaw === undefined) {
+          const savedUpd = parseFloat(app.updatedLandPremium);
+          if (Number.isFinite(savedUpd) && savedUpd >= 0) {
+            effectivePremium = savedUpd;
+          }
         }
       }
 
@@ -13874,10 +13876,15 @@
       const app = appNo ? ((window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo] || null) : null;
       const plotRec = findSelectedLoaPlotRecord(app?.itPark || window.currentLoaItPark, app?.plotNo || window.currentLoaPlotNo);
 
+      const resolvedPark = app?.itPark || plotRec?.itPark || document.getElementById('loa-it-park-select')?.value || window.currentLoaItPark || '';
+      const resolvedPlot = app?.plotNo || app?.plotKey || plotRec?.plotNo || document.getElementById('loa-plot-no-select')?.value || window.currentLoaPlotNo || '';
+      const allotmentType = resolveLoaAllotmentType(app, plotRec, resolvedPark, resolvedPlot);
+      const isMegaProject = allotmentType.toLowerCase().includes('mega');
+
       const oldPremiumVal = app
         ? parseLoaCurrency(app.oldLandPremium ?? app.baseLandPremium ?? app.landPremium)
         : parseLoaCurrency(plotRec?.premium);
-      const initialUpdatedVal = (app && app.updatedLandPremium !== undefined && app.updatedLandPremium !== null && app.updatedLandPremium !== '')
+      const initialUpdatedVal = (!isMegaProject && app && app.updatedLandPremium !== undefined && app.updatedLandPremium !== null && app.updatedLandPremium !== '')
         ? parseLoaCurrency(app.updatedLandPremium)
         : oldPremiumVal;
 
@@ -13885,9 +13892,35 @@
       if (oldInput) oldInput.value = `Rs. ${formatLoaAmountPlain(oldPremiumVal)}`;
 
       const updInput = document.getElementById('loa-updated-premium-input');
+      const updHint = document.getElementById('loa-updated-premium-hint');
       if (updInput) {
-        updInput.disabled = !app && !plotRec;
-        updInput.value = (oldPremiumVal > 0 || initialUpdatedVal > 0) ? String(initialUpdatedVal) : '';
+        if (isMegaProject) {
+          updInput.disabled = true;
+          updInput.readOnly = true;
+          updInput.value = oldPremiumVal > 0 ? String(oldPremiumVal) : '';
+          updInput.style.background = '#f1f5f9';
+          updInput.style.borderColor = '#cbd5e1';
+          updInput.style.color = '#334155';
+          updInput.style.cursor = 'not-allowed';
+        } else {
+          const hasTarget = Boolean(app || plotRec);
+          updInput.disabled = !hasTarget;
+          updInput.readOnly = false;
+          updInput.value = (oldPremiumVal > 0 || initialUpdatedVal > 0) ? String(initialUpdatedVal) : '';
+          updInput.style.background = hasTarget ? '#ffffff' : '#f1f5f9';
+          updInput.style.borderColor = hasTarget ? '#93c5fd' : '#cbd5e1';
+          updInput.style.color = hasTarget ? '#0f172a' : '#334155';
+          updInput.style.cursor = hasTarget ? '' : 'not-allowed';
+        }
+      }
+      if (updHint) {
+        if (isMegaProject) {
+          updHint.textContent = 'Fixed Land Premium (E-bidding is not applicable for Mega Project Allotment).';
+          updHint.style.color = '#64748b';
+        } else {
+          updHint.textContent = 'Edit to reflect post-e-bidding land premium; leave blank to retain Old Land Premium Amount';
+          updHint.style.color = '#1d4ed8';
+        }
       }
 
       const badge = document.getElementById('loa-status-badge');
@@ -13919,11 +13952,9 @@
           : 'Generate LOA';
       }
 
-      const resolvedPark = app?.itPark || plotRec?.itPark || document.getElementById('loa-it-park-select')?.value || window.currentLoaItPark || '';
-      const resolvedPlot = app?.plotNo || app?.plotKey || plotRec?.plotNo || document.getElementById('loa-plot-no-select')?.value || window.currentLoaPlotNo || '';
       updateLoaAllotmentTypeBadge(app, plotRec, resolvedPark, resolvedPlot);
 
-      const fin = computeLoaFinancialBreakdown(app, plotRec, updInput ? updInput.value : undefined);
+      const fin = computeLoaFinancialBreakdown(app, plotRec, isMegaProject ? undefined : (updInput ? updInput.value : undefined));
       syncLoaSummaryDisplay(fin);
       renderLoaLetterSheet(app, plotRec, fin);
     }
@@ -13935,7 +13966,12 @@
       const appNo = document.getElementById('loa-eligible-app-select')?.value || window.currentLoaAppNo;
       const app = appNo ? ((window.oicLandApplications || []).find(a => a.appNo === appNo) || window.submittedApplicationsMap[appNo] || null) : null;
       const plotRec = findSelectedLoaPlotRecord(app?.itPark || window.currentLoaItPark, app?.plotNo || window.currentLoaPlotNo);
-      const fin = computeLoaFinancialBreakdown(app, plotRec, val);
+      const isMegaProject = resolveLoaAllotmentType(app, plotRec, app?.itPark || window.currentLoaItPark, app?.plotNo || window.currentLoaPlotNo).toLowerCase().includes('mega');
+      const fin = computeLoaFinancialBreakdown(app, plotRec, isMegaProject ? undefined : val);
+      if (isMegaProject) {
+        const updInput = document.getElementById('loa-updated-premium-input');
+        if (updInput) updInput.value = fin.oldPremium > 0 ? String(fin.oldPremium) : '';
+      }
       syncLoaSummaryDisplay(fin);
       renderLoaLetterSheet(app, plotRec, fin);
     }
@@ -13978,8 +14014,11 @@
         return;
       }
 
-      const hasInvalidNumber = Boolean(updEl?.validity?.badInput) ||
-        (updRaw !== '' && (!Number.isFinite(Number(updRaw)) || Number(updRaw) < 0));
+      const plotRec = findSelectedLoaPlotRecord(itPark, plotNo);
+      const isMegaProject = resolveLoaAllotmentType(app, plotRec, itPark, plotNo).toLowerCase().includes('mega');
+
+      const hasInvalidNumber = !isMegaProject && (Boolean(updEl?.validity?.badInput) ||
+        (updRaw !== '' && (!Number.isFinite(Number(updRaw)) || Number(updRaw) < 0)));
       if (hasInvalidNumber) {
         const msg = 'Please enter a valid non-negative Updated Land Premium amount (>= 0).';
         markLoaFieldInvalid(updEl, msg);
@@ -13988,8 +14027,7 @@
         return;
       }
 
-      const plotRec = findSelectedLoaPlotRecord(itPark, plotNo);
-      const fin = computeLoaFinancialBreakdown(app, plotRec, updRaw);
+      const fin = computeLoaFinancialBreakdown(app, plotRec, isMegaProject ? undefined : updRaw);
 
       app.oldLandPremium = fin.oldPremium;
       app.updatedLandPremium = fin.effectivePremium;
@@ -14049,7 +14087,7 @@
       const policyName = app?.policyName || 'Madhya Pradesh IT, ITeS and ESDM Investment Promotion Policy 2023';
       const allotmentTrack = resolveLoaAllotmentType(app, plotRec, itPark, plotNo);
       const isMegaProject = String(allotmentTrack).toLowerCase().includes('mega');
-      const loaDocumentTitle = isMegaProject ? 'PROVISIONAL LETTER OF ALLOTMENT (LOA)' : 'LETTER OF ALLOTMENT (LOA)';
+      const loaDocumentTitle = 'LETTER OF ALLOTMENT (LOA)';
       const trackDesc = app?.projTitle || app?.applicationType || allotmentTrack || 'IT/ITeS/ESDM Project';
       const submittedDate = app?.appDate || (app?.pendingSince ? app.pendingSince.slice(0, 10) : todayStr);
       const loiRefStr = app?.loaRefNo
@@ -14147,7 +14185,7 @@
             <tr>
               <td style="border:1px solid #475569;padding:8px 10px;text-align:center;font-weight:600;">a</td>
               <td style="border:1px solid #475569;padding:8px 12px;">
-                Land Premium (after rebate / post e-bidding)
+                ${isMegaProject ? 'Land Premium (after rebate)' : 'Land Premium (after rebate / post e-bidding)'}
                 ${fin.isUpdated
           ? `<div style="font-size:11px;color:#1d4ed8;margin-top:2px;">Updated after e-bidding (Previous Land Premium: Rs. ${escapePlotHtml(formatLoaAmountPlain(fin.oldPremium))})</div>`
           : `<div style="font-size:11px;color:#64748b;margin-top:2px;">As per policy rebate &amp; approved plot valuation</div>`}
@@ -14260,20 +14298,20 @@
         return;
       }
 
+      const plotRec = findSelectedLoaPlotRecord(itPark, plotNo);
+      const isMega = resolveLoaAllotmentType(app, plotRec, itPark, plotNo).toLowerCase().includes('mega');
       const updRaw = document.getElementById('loa-updated-premium-input')?.value?.trim() || '';
-      if (updRaw !== '' && (!Number.isFinite(parseFloat(updRaw)) || parseFloat(updRaw) < 0)) {
+      if (!isMega && updRaw !== '' && (!Number.isFinite(parseFloat(updRaw)) || parseFloat(updRaw) < 0)) {
         showGlobalToast('Please enter a valid non-negative Updated Land Premium amount.', 'error');
         document.getElementById('loa-updated-premium-input')?.focus();
         return;
       }
 
-      const plotRec = findSelectedLoaPlotRecord(itPark, plotNo);
-      const fin = computeLoaFinancialBreakdown(app, plotRec, updRaw);
+      const fin = computeLoaFinancialBreakdown(app, plotRec, isMega ? undefined : updRaw);
 
       const ts = formatCurrentOicTimestamp();
       const suffix = String(app.appNo || '').split('-').pop() || '0001';
       const loaRef = app.loaRefNo || `LOA/MPSEDC/2026/${suffix}`;
-      const isMega = String(app.applicationType || '').toLowerCase().includes('mega');
 
       app.oldLandPremium = fin.oldPremium;
       app.updatedLandPremium = fin.effectivePremium;
@@ -14298,7 +14336,9 @@
         actor: 'OIC IT Park',
         timestamp: ts,
         status: `LOA Generated (${loaRef})`,
-        remark: `Official LOA (${loaRef}) generated for ${app.orgName} (${app.plotNo}, ${app.itPark}). Old Premium: Rs. ${formatLoaAmountPlain(fin.oldPremium)}, Post E-Bidding Updated Land Premium: Rs. ${formatLoaAmountPlain(fin.effectivePremium)}, Less ${fin.advancePct ?? 25}% Advance Paid: Rs. ${formatLoaAmountPlain(fin.advancePaid)}, Total Remaining Payable: Rs. ${formatLoaAmountPlain(fin.netRemainingPayable)}.`
+        remark: isMega
+          ? `Official LOA (${loaRef}) generated for ${app.orgName} (${app.plotNo}, ${app.itPark}). Fixed Land Premium (Mega Project Allotment): Rs. ${formatLoaAmountPlain(fin.effectivePremium)}, Less ${fin.advancePct ?? 25}% Advance Paid: Rs. ${formatLoaAmountPlain(fin.advancePaid)}, Total Remaining Payable: Rs. ${formatLoaAmountPlain(fin.netRemainingPayable)}.`
+          : `Official LOA (${loaRef}) generated for ${app.orgName} (${app.plotNo}, ${app.itPark}). Old Premium: Rs. ${formatLoaAmountPlain(fin.oldPremium)}, Post E-Bidding Updated Land Premium: Rs. ${formatLoaAmountPlain(fin.effectivePremium)}, Less ${fin.advancePct ?? 25}% Advance Paid: Rs. ${formatLoaAmountPlain(fin.advancePaid)}, Total Remaining Payable: Rs. ${formatLoaAmountPlain(fin.netRemainingPayable)}.`
       });
 
       window.currentLoaItPark = app.itPark || itPark;
