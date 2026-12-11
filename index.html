@@ -9893,6 +9893,242 @@
           if (!isNaN(num) && num > 0) premiumVal = num;
         }
         if (plot.dev) {
+          const devNum = parseFloat(String(plot.dev).replace(/[^0-9.-]+/g, ""));
+          if (!isNaN(devNum) && devNum > 0) devVal = devNum;
+        }
+        if (plot.maint) {
+          const maintNum = parseFloat(String(plot.maint).replace(/[^0-9.-]+/g, ""));
+          if (!isNaN(maintNum) && maintNum > 0) maintVal = maintNum;
+        }
+        if (plot.lease) {
+          const leaseNum = parseFloat(String(plot.lease).replace(/[^0-9.-]+/g, ""));
+          if (!isNaN(leaseNum) && leaseNum > 0) leaseVal = leaseNum;
+        }
+        if (plot.appChargesNum) {
+          appChargesVal = plot.appChargesNum;
+        } else if (plot.appCharges) {
+          const appNum = parseFloat(String(plot.appCharges).replace(/[^0-9.-]+/g, ""));
+          if (!isNaN(appNum) && appNum > 0) appChargesVal = appNum;
+        }
+        if (plot.landType) landTypeStr = plot.landType;
+        if (plot.purpose) purposeStr = plot.purpose;
+        if (plot.sizeSqFt) sizeSqFtVal = plot.sizeSqFt;
+      }
+
+      const gp = window.guidelinesMaster?.globalPolicy || { advancePremiumPct: 25, appFeeEoi: 10000, appFeeMega: 50000 };
+      const emdPct = Number(gp.advancePremiumPct ?? 25);
+      const emdVal = Math.round(premiumVal * (emdPct / 100));
+      if (!oicPlot && !(plot && (plot.appChargesNum || plot.appCharges))) {
+        appChargesVal = String(landTypeStr).toLowerCase().includes('mega')
+          ? roundHalfUpRs(gp.appFeeMega ?? 50000)
+          : roundHalfUpRs(gp.appFeeEoi ?? 10000);
+      }
+      const appPlusAdvanceVal = appChargesVal + emdVal;
+      const totalVal = premiumVal + devVal + maintVal + leaseVal + appChargesVal;
+
+      const formatInr = (n) => '₹ ' + Math.round(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+      // Update Floating Land Details Banner Elements
+      const setEl = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      const plotIdStr = plot.id || ("Plot " + (oicPlot ? oicPlot.plotNo : "ITP-IND-201"));
+      const plotAreaStr = plot.area || (oicPlot ? oicPlot.itPark : "IT Park Sinhasa, Indore");
+      const plotAcresVal = Math.max(1, Math.round((plot.sizeAcres !== undefined) ? plot.sizeAcres : (oicPlot && oicPlot.sizeAcres !== undefined ? oicPlot.sizeAcres : (sizeSqFtVal ? (sizeSqFtVal / 43560) : 1))));
+      const totalLandAmountVal = premiumVal + devVal + maintVal + leaseVal;
+
+      setEl('plot-area-display', plotAreaStr);
+      setEl('plot-id-display', plotIdStr);
+      setEl('plot-purpose-display', "Purpose: " + purposeStr);
+      setEl('plot-sqm-display', formatAcres(plotAcresVal));
+      setEl('plot-acres-display', "Standardized Plot Area");
+      setEl('plot-loc-display', (plot.loc || (plotAreaStr.includes('Indore') ? 'Indore, M.P.' : 'Bhopal, M.P.')));
+      setEl('plot-premium-display', formatInr(premiumVal));
+      setEl('plot-dev-display', formatInr(devVal));
+      setEl('plot-maint-display', formatInr(maintVal));
+      setEl('plot-lease-display', formatInr(leaseVal));
+      setEl('plot-total-land-amount-display', formatInr(totalLandAmountVal));
+      setEl('plot-app-charges-display', formatInr(appChargesVal));
+      setEl('plot-land-type-display', landTypeStr);
+      setEl('plot-advance-label', `Advance Premium (${emdPct}%):`);
+      setEl('plot-advance-sub', `${emdPct}% Land Premium`);
+      setEl('plot-advance-display', formatInr(emdVal));
+      setEl('plot-app-plus-advance-display', formatInr(appPlusAdvanceVal));
+      // plot-total-display removed from layout
+
+      // Populate Form Section 3 Financial Fields directly from selected plot (Read-Only)
+      const costLand = document.getElementById('cost-land');
+      if (costLand) costLand.value = formatInr(premiumVal);
+      const costDev = document.getElementById('cost-dev');
+      if (costDev) costDev.value = formatInr(devVal);
+
+      // Recalculate project financials with newly locked plot costs
+      calculateProjectFinancials();
+
+      // Automated Category Binding & Freezing
+      bindApplicantCategoryToPlot(purposeStr);
+
+      const resolvedPlotKey = oicPlot ? (oicPlot.id || oicPlot.plotNo) : (plot.plotKey || plotIndex);
+      if (currentSelectedPlot) currentSelectedPlot.plotKey = resolvedPlotKey;
+      try {
+        if (typeof STORAGE_KEYS !== 'undefined' && resolvedPlotKey) {
+          localStorage.setItem(STORAGE_KEYS.ACTIVE_PLOT, resolvedPlotKey);
+        }
+      } catch (e) { }
+
+      // Clear previous non-plot inputs before restoring saved draft (if any) for this plot
+      const editableIds = [
+        'applicant-name', 'applicant-inc-date', 'entity-constitution', 'applicant-cin',
+        'applicant-pan', 'applicant-gstin', 'applicant-district', 'applicant-pincode',
+        'applicant-reg-address', 'applicant-consortium', 'consortium-company-name',
+        'auth-name', 'auth-designation', 'auth-mobile', 'auth-email',
+        'primary-business-type', 'unit-emp-count', 'unit-turnover', 'unit-past-inv',
+        'unit-present-act', 'dev-bua', 'dev-inv', 'proj-title', 'proj-obj', 'proj-promoters',
+        'proj-inv-split', 'proj-timeline', 'proj-manpower', 'proj-inv-breakup', 'proj-funds-source',
+        'cost-building', 'cost-machinery', 'cost-contingency', 'fin-equity', 'fin-loan', 'fin-other'
+      ];
+      editableIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.tagName === 'SELECT') el.selectedIndex = 0;
+        else el.value = '';
+        clearFieldInvalid(el);
+      });
+      handleConsortiumChange('No');
+      const consentBox = document.getElementById('declaration-consent');
+      if (consentBox) {
+        consentBox.checked = false;
+        handleDeclarationConsentChange(false);
+      }
+      const dirTbody = document.getElementById('directors-tbody');
+      if (dirTbody) {
+        dirTbody.innerHTML = '';
+        appendBlankDirectorRow();
+      }
+      for (let s = 1; s <= 5; s++) {
+        const b = document.getElementById('badge-sec-' + s);
+        if (b) {
+          b.className = 'accordion-badge badge-active';
+          b.textContent = 'In Progress';
+        }
+      }
+
+      // Restore saved draft for this specific plot from localStorage unless skipped (e.g. query rectification mode)
+      if (!options.skipDraftRestore) {
+        const allDrafts = (typeof loadEoiDraftsMap === 'function') ? loadEoiDraftsMap() : {};
+        const savedPlotDraft = (resolvedPlotKey && allDrafts[resolvedPlotKey]) ? allDrafts[resolvedPlotKey] : null;
+        eoiDraftMemory = savedPlotDraft ? { ...savedPlotDraft } : {};
+
+        if (savedPlotDraft) {
+          if (savedPlotDraft['applicant-consortium']) {
+            const cEl = document.getElementById('applicant-consortium');
+            if (cEl) cEl.value = savedPlotDraft['applicant-consortium'];
+            handleConsortiumChange(savedPlotDraft['applicant-consortium']);
+          }
+          Object.keys(savedPlotDraft).forEach(k => {
+            if (k.startsWith('_') || k === 'directors') return;
+            const el = document.getElementById(k);
+            if (el) {
+              if (el.type === 'checkbox') el.checked = Boolean(savedPlotDraft[k]);
+              else el.value = savedPlotDraft[k];
+            }
+          });
+          if (Array.isArray(savedPlotDraft.directors) && savedPlotDraft.directors.length > 0) {
+            savedPlotDraft.directors.forEach(d => addDirectorRow(d.name, d.designation, d.din, d.contact));
+          }
+          if (consentBox) handleDeclarationConsentChange(consentBox.checked);
+          calculateProjectFinancials();
+          showGlobalToast(`Restored saved draft for Plot ${resolvedPlotKey}.`, 'info');
+        }
+      } else {
+        eoiDraftMemory = {};
+      }
+
+      // Initialize stepper state: all sections accessible
+      if (!window.eoiStepperState) {
+        window.eoiStepperState = { unlockedLevel: 5 };
+      } else {
+        window.eoiStepperState.unlockedLevel = 5;
+      }
+      updateEoiLockStates();
+
+      // Switch view to EOI form and scroll smoothly to top
+      switchView('eoi-form');
+      renderDocuments();
+      if (!options.skipScroll) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function submitApplication() {
+      initiateDscSubmission();
+    }
+
+    function closeSubmissionAndGoDashboard() {
+      const modal = document.getElementById('submissionDoneModal');
+      if (modal) modal.style.display = 'none';
+      switchView('dashboard');
+    }
+
+    function downloadApplicationReceipt() {
+      alert('Downloading Official Application Receipt (PDF) for ' + (document.getElementById('doneAppNo')?.textContent || 'LA-2026-00152') + '...');
+    }
+
+
+
+
+    function switchView(viewName) {
+      const dash = document.getElementById('view-dashboard');
+      const land = document.getElementById('view-land-allotment');
+      const eoi = document.getElementById('view-eoi-form');
+      const eoiPreview = document.getElementById('view-eoi-preview');
+      const oic = document.getElementById('view-oic-it-park');
+      const oicScrutiny = document.getElementById('view-oic-scrutiny-detail');
+      const oicVacant = document.getElementById('view-oic-vacant-list') || document.getElementById('view-oic-fill-plot');
+      const oicAdd = document.getElementById('view-oic-add-plot');
+      const oicGenerateLoa = document.getElementById('view-oic-generate-loa');
+      const oicFloatTender = document.getElementById('view-oic-float-tender');
+      const oicEditGuidelines = document.getElementById('view-oic-edit-guidelines');
+      const subsidyDash = document.getElementById('view-subsidy-dashboard');
+      const subsidyScrutiny = document.getElementById('view-subsidy-scrutiny');
+      const authWorkbench = document.getElementById('view-authority-workbench');
+      const authScrutiny = document.getElementById('view-authority-scrutiny-detail');
+      const mainHero = document.getElementById('main-hero') || document.querySelector('.hero');
+
+      const navDash = document.getElementById('nav-dashboard');
+      const navLand = document.getElementById('nav-land-allotment');
+      const heroSub = document.getElementById('hero-sub');
+      const heroH1 = document.querySelector('.hero h1');
+      const heroStandard = document.getElementById('hero-standard-content');
+      const heroScrutiny = document.getElementById('hero-scrutiny-content');
+      const heroBackPendingBtn = document.getElementById('hero-back-pending-btn');
+      const heroBackSubsidyBtn = document.getElementById('hero-back-subsidy-btn');
+      const heroBackAuthorityBtn = document.getElementById('hero-back-authority-btn');
+      const userPillName = document.getElementById('user-pill-name');
+      const userBoxInvestor = document.getElementById('user-box-investor');
+      const userBoxOic = document.getElementById('user-box-oic');
+      const userBoxSubsidy = document.getElementById('user-box-subsidy');
+      const userBoxOfficer = document.getElementById('user-box-officer');
+      const navInvestor = document.getElementById('nav-investor');
+      const navOic = document.getElementById('nav-oic');
+      const navSubsidy = document.getElementById('nav-subsidy');
+      const navOfficer = document.getElementById('nav-officer');
+      const navOicAuth = document.getElementById('nav-oic-authority');
+      const navOicPortal2 = document.getElementById('nav-oic-portal-2');
+      const navOicVacant = document.getElementById('nav-oic-vacant-list') || document.getElementById('nav-oic-vacant-plot');
+      const navOicAdd = document.getElementById('nav-oic-add-plot');
+      const navOicLoa = document.getElementById('nav-oic-generate-loa');
+      const navOicFloatTender = document.getElementById('nav-oic-float-tender');
+      const navOicEditGuidelines = document.getElementById('nav-oic-edit-guidelines');
+
+      [dash, land, eoi, eoiPreview, oic, oicScrutiny, oicVacant, oicAdd, oicGenerateLoa, oicFloatTender, oicEditGuidelines, subsidyDash, subsidyScrutiny, authWorkbench, authScrutiny].forEach(v => {
+        if (v) v.classList.add('hidden');
+      });
+
+      if (heroStandard) heroStandard.classList.remove('hidden');
+      if (heroScrutiny) heroScrutiny.classList.add('hidden');
       if (heroBackPendingBtn) heroBackPendingBtn.classList.add('hidden');
       if (heroBackSubsidyBtn) heroBackSubsidyBtn.classList.add('hidden');
       if (heroBackAuthorityBtn) heroBackAuthorityBtn.classList.add('hidden');
