@@ -230,6 +230,8 @@
               localStorage.setItem(STORAGE_KEYS.DRAFTS, JSON.stringify(parsed.drafts));
             }
             localStorage.setItem('mpsedc_zero_clean_v1', '1');
+            localStorage.setItem('mpsedc_demo_plots_seeded_v1', '1');
+            localStorage.setItem('mpsedc_demo_apps_seeded_v1', '1');
             localStorage.setItem(SYNC_META_KEYS.VERSION, String(Number(parsed.version) || 1));
             localStorage.setItem(SYNC_META_KEYS.UPDATED_AT, String(Number(parsed.lastUpdated || parsed.updatedAt) || Date.now()));
             console.log(`[SharedPortalStore] Boot-hydrated localStorage from #state URL snapshot (v${Number(parsed.version) || 1})`);
@@ -394,7 +396,10 @@
           applications: target.applications || [],
           guidelines: target.guidelines || null
         };
-        return utf8ToBase64(JSON.stringify(compact));
+        if (target.drafts && Object.keys(target.drafts).length > 0) {
+          compact.drafts = target.drafts;
+        }
+        return encodeURIComponent(utf8ToBase64(JSON.stringify(compact)));
       }
 
       function updateStatusUi(state, detail) {
@@ -491,6 +496,9 @@
 
       function applyRemoteSnapshot(remote, options = {}) {
         if (!remote || typeof remote !== 'object') return false;
+        const hasAnyPayload = Array.isArray(remote.plots) || Array.isArray(remote.applications) || Boolean(remote.guidelines);
+        if (!hasAnyPayload) return false;
+
         const normalizedPlots = Array.isArray(remote.plots)
           ? (typeof sanitizePlotRecord === 'function' ? remote.plots.map(sanitizePlotRecord).filter(Boolean) : remote.plots)
           : [];
@@ -529,6 +537,8 @@
           localStorage.setItem(STORAGE_KEYS.APPS, JSON.stringify(normalizedApps));
           localStorage.setItem(STORAGE_KEYS.DRAFTS, JSON.stringify(normalizedDrafts));
           localStorage.setItem('mpsedc_zero_clean_v1', '1');
+          localStorage.setItem('mpsedc_demo_plots_seeded_v1', '1');
+          localStorage.setItem('mpsedc_demo_apps_seeded_v1', '1');
           localStorage.setItem(SYNC_META_KEYS.UPDATED_AT, String(remoteTs));
           localStorage.setItem(SYNC_META_KEYS.VERSION, String(remoteVer));
 
@@ -561,7 +571,8 @@
         const snap = buildLocalSnapshot(now, nextVersion);
 
         if (typeof window !== 'undefined' && window.location && typeof window.location.hash === 'string') {
-          if (opts.updateHash || window.location.hash.includes('state=')) {
+          const shouldWriteHash = Boolean(opts.updateHash) || !isCloudConfigured() || window.location.hash.includes('state=');
+          if (shouldWriteHash) {
             try {
               const encoded = encodeSnapshotToHash(snap);
               if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
@@ -574,11 +585,12 @@
         }
 
         if (!isCloudConfigured() || typeof fetch !== 'function') {
-          updateStatusUi('local', `Snapshot v${snap.version} saved locally — click Share Link to share`);
+          console.log(`[SharedPortalStore] Pushed v${snap.version} locally + #state URL hash (${snap.plots.length} plots, ${snap.applications.length} apps)`);
+          updateStatusUi('local', `Snapshot v${snap.version} saved & URL hash synced — click Share Link to copy`);
           if (bc) {
             try { bc.postMessage({ type: 'MPSEDC_STATE_UPDATED', clientId, updatedAt: snap.updatedAt, version: snap.version }); } catch (e) { }
           }
-          return false;
+          return true;
         }
         if (isPushing) {
           pendingPushAfterFlight = true;
@@ -618,10 +630,11 @@
 
       async function pullFromCloud(opts = {}) {
         if (!isCloudConfigured() || typeof fetch !== 'function') {
-          updateStatusUi('local', 'Snapshot Link Ready (#state= sharing enabled)');
+          updateStatusUi('local', 'Snapshot Link Ready (#state= auto-synced)');
           return false;
         }
-        if (!opts.force && (isPushing || pushTimer || pullInFlight)) return false;
+        if (isPushing || pushTimer || pendingPushAfterFlight) return false;
+        if (!opts.force && pullInFlight) return false;
         if (typeof document !== 'undefined' && document.hidden && !opts.force) return false;
 
         pullInFlight = true;
@@ -644,7 +657,8 @@
             data = data.record;
           }
 
-          if (!data || typeof data !== 'object') {
+          const hasRemotePayload = data && typeof data === 'object' && (Array.isArray(data.plots) || Array.isArray(data.applications) || Boolean(data.guidelines));
+          if (!hasRemotePayload) {
             const localSnap = buildLocalSnapshot();
             if (localSnap.plots.length > 0 || localSnap.applications.length > 0) {
               await pushFullSnapshot({ forceUpdatedAt: localSnap.updatedAt, forceVersion: localSnap.version });
@@ -662,8 +676,12 @@
 
           let applied = false;
           const remoteIsNewer = (remoteVersion > localVersion) || (remoteVersion === localVersion && remoteUpdatedAt > localUpdatedAt);
-          if (opts.force || (!localUpdatedAt && !localVersion) || remoteIsNewer) {
-            applied = applyRemoteSnapshot(data, opts);
+          const localIsNewer = (localVersion > remoteVersion) || (localVersion === remoteVersion && localUpdatedAt > remoteUpdatedAt);
+
+          if (opts.preferRemote || (!localUpdatedAt && !localVersion) || remoteIsNewer) {
+            applied = applyRemoteSnapshot(data, { force: Boolean(opts.preferRemote) });
+          } else if (localIsNewer) {
+            await pushFullSnapshot({ forceUpdatedAt: localUpdatedAt, forceVersion: localVersion });
           }
           lastSyncAtMs = Date.now();
           console.log(`[SharedPortalStore] Pulled v${remoteVersion || 1} (applied=${applied})`);
@@ -694,23 +712,25 @@
           try { bc.postMessage({ type: 'MPSEDC_STATE_UPDATED', clientId, updatedAt: now, version: nextVer, collection: opts?.collection || '' }); } catch (e) { }
         }
         if (!isCloudConfigured()) {
-          updateStatusUi('local', `Snapshot v${nextVer} ready — click Share Link to share`);
-          if (typeof window !== 'undefined' && window.location && String(window.location.hash || '').includes('state=')) {
-            try {
-              const encoded = encodeSnapshotToHash(buildLocalSnapshot(now, nextVer));
-              if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
-                history.replaceState(null, '', '#state=' + encoded);
-              }
-            } catch (e) { }
-          }
-          return Promise.resolve(false);
+          const snap = buildLocalSnapshot(now, nextVer);
+          try {
+            const encoded = encodeSnapshotToHash(snap);
+            if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+              history.replaceState(null, '', '#state=' + encoded);
+            } else if (typeof window !== 'undefined' && window.location) {
+              window.location.hash = '#state=' + encoded;
+            }
+          } catch (e) { }
+          console.log(`[SharedPortalStore] Pushed v${nextVer} (${snap.plots.length} plots, ${snap.applications.length} apps, hash updated)`);
+          updateStatusUi('local', `Snapshot v${nextVer} ready — click Share Link to copy`);
+          return Promise.resolve(true);
         }
         if (pushTimer) clearTimeout(pushTimer);
         return new Promise((resolve) => {
           pushTimer = setTimeout(() => {
             pushTimer = null;
             pushFullSnapshot({ forceUpdatedAt: now, forceVersion: nextVer, updateHash: opts?.updateHash }).then(resolve);
-          }, 80);
+          }, 40);
           if (pushTimer && typeof pushTimer.unref === 'function') pushTimer.unref();
         });
       }
@@ -788,7 +808,7 @@
         lastSyncedHash = '';
         if (isCloudConfigured()) {
           startPolling();
-          return pullFromCloud({ force: true });
+          return pullFromCloud({ force: true, preferRemote: true });
         }
         stopPolling();
         updateStatusUi('local', 'Snapshot Link Ready (#state= sharing enabled)');
@@ -875,21 +895,37 @@
           window.location.hash = hashPart;
         }
         const diag = SharedPortalStore.getDiagnostics();
-        const base = `${window.location.origin}${window.location.pathname}`;
+        const base = String(window.location.href || '').split('#')[0].split('?')[0];
         const queryPart = diag.isConfigured
           ? `?syncUrl=${encodeURIComponent(diag.dbUrl)}&room=${encodeURIComponent(diag.roomKey)}${diag.apiKey ? '&apiKey=' + encodeURIComponent(diag.apiKey) : ''}`
           : '';
         const shareUrl = `${base}${queryPart}${hashPart}`;
 
         const copyOkMsg = `Shareable portal link copied (${snap.plots.length} plots, ${snap.applications.length} apps)! Anyone opening it sees your live updates.`;
+        const fallbackCopy = () => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = shareUrl;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok && typeof showGlobalToast === 'function') {
+              showGlobalToast(copyOkMsg, 'success');
+              return;
+            }
+          } catch (e) { }
+          if (typeof prompt === 'function') prompt('Copy this shareable portal link:', shareUrl);
+        };
         if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           navigator.clipboard.writeText(shareUrl).then(() => {
             if (typeof showGlobalToast === 'function') showGlobalToast(copyOkMsg, 'success');
-          }).catch(() => {
-            if (typeof prompt === 'function') prompt('Copy this shareable portal link:', shareUrl);
-          });
-        } else if (typeof prompt === 'function') {
-          prompt('Copy this shareable portal link:', shareUrl);
+          }).catch(fallbackCopy);
+        } else {
+          fallbackCopy();
         }
         return shareUrl;
       } catch (err) {
@@ -1128,7 +1164,7 @@
       try {
         localStorage.setItem(STORAGE_KEYS.GUIDELINES, JSON.stringify(sanitized));
       } catch (e) { }
-      if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.markDirty('guidelines');
+      if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.push({ collection: 'guidelines', updateHash: true });
       return sanitized;
     }
 
@@ -9065,7 +9101,122 @@
     const plotsDatabase = {};
 
     function getDefaultSeededPlots() {
-      return [];
+      return [
+        {
+          id: 'ITP-IND-201',
+          plotNo: 'ITP-IND-201',
+          plotKey: 'ITP-IND-201',
+          plotName: 'ITP-IND-201-A',
+          itPark: 'IT Park Sinhasa, Indore',
+          park: 'IT Park Sinhasa, Indore',
+          purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre',
+          landUse: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre',
+          landType: 'EOI Allotment',
+          applicationType: 'EOI Allotment',
+          sizeAcres: 2,
+          acres: 2,
+          sizeSqFt: 87120,
+          sqft: 87120,
+          guidelineRatePerAcre: 16194332,
+          premium: 14979757,
+          payablePremium: 14979757,
+          dev: 6969600,
+          devCharges: 6969600,
+          maint: 0,
+          maintCharges: 0,
+          lease: 299595,
+          leaseRent: 299595,
+          appCharges: 10000,
+          totalLandAmount: 22248952,
+          total: 22248952,
+          advance: 3744939,
+          emd: 3744939,
+          secDep: 299595,
+          rebateSlabLabel: 'Slab 1 (0.50 Ac @ 75%) + Slab 2 (0.50 Ac @ 60%) + Slab 3 (1.00 Ac @ 50%)',
+          published: true,
+          status: 'Live on Portal',
+          startDate: '01/12/2026 10:00',
+          endDate: '31/12/2026 17:00',
+          tenderStartDateIso: '2026-12-01',
+          tenderEndDateIso: '2026-12-31'
+        },
+        {
+          id: 'ITP-BHP-108',
+          plotNo: 'ITP-BHP-108',
+          plotKey: 'ITP-BHP-108',
+          plotName: 'ITP-BHP-108-A',
+          itPark: 'IT Park Badwai, Bhopal',
+          park: 'IT Park Badwai, Bhopal',
+          purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre, Developer (IT/ITeS/ESDM/ITIA)',
+          landUse: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre, Developer (IT/ITeS/ESDM/ITIA)',
+          landType: 'Mega Project Allotment',
+          applicationType: 'Mega Project Allotment',
+          sizeAcres: 6,
+          acres: 6,
+          sizeSqFt: 261360,
+          sqft: 261360,
+          guidelineRatePerAcre: 6477733,
+          premium: 19919030,
+          payablePremium: 19919030,
+          dev: 13068000,
+          devCharges: 13068000,
+          maint: 0,
+          maintCharges: 0,
+          lease: 398381,
+          leaseRent: 398381,
+          appCharges: 50000,
+          totalLandAmount: 33385411,
+          total: 33385411,
+          advance: 4979758,
+          emd: 4979758,
+          secDep: 398381,
+          rebateSlabLabel: 'All 4 Progressive Slabs Applied (6 Acres)',
+          published: true,
+          status: 'Live on Portal',
+          startDate: '01/12/2026 10:00',
+          endDate: '31/12/2026 17:00',
+          tenderStartDateIso: '2026-12-01',
+          tenderEndDateIso: '2026-12-31'
+        },
+        {
+          id: 'ITP-JBP-304',
+          plotNo: 'ITP-JBP-304',
+          plotKey: 'ITP-JBP-304',
+          plotName: 'ITP-JBP-304-A',
+          itPark: 'IT Park Purva, Jabalpur',
+          park: 'IT Park Purva, Jabalpur',
+          purpose: 'Global Capability Centre (GCC), AVGC-XR (Animation, VFX, Gaming & Comics)',
+          landUse: 'Global Capability Centre (GCC), AVGC-XR (Animation, VFX, Gaming & Comics)',
+          landType: 'EOI Allotment',
+          applicationType: 'EOI Allotment',
+          sizeAcres: 1,
+          acres: 1,
+          sizeSqFt: 43560,
+          sqft: 43560,
+          guidelineRatePerAcre: 8906883,
+          premium: 2894737,
+          payablePremium: 2894737,
+          dev: 2178000,
+          devCharges: 2178000,
+          maint: 0,
+          maintCharges: 0,
+          lease: 57895,
+          leaseRent: 57895,
+          appCharges: 10000,
+          totalLandAmount: 5130632,
+          total: 5130632,
+          advance: 723684,
+          emd: 723684,
+          secDep: 57895,
+          rebateSlabLabel: 'Slab 1 (0.50 Ac @ 75%) + Slab 2 (0.50 Ac @ 60%)',
+          published: false,
+          status: 'Draft / Unpublished',
+          startDate: '05/12/2026 10:00',
+          endDate: '15/01/2027 17:00',
+          tenderStartDateIso: '2026-12-05',
+          tenderEndDateIso: '2027-01-15'
+        }
+      ];
     }
 
     function clearLegacySeededStorageIfNeeded() {
@@ -9103,18 +9254,27 @@
       try {
         clearLegacySeededStorageIfNeeded();
         const raw = localStorage.getItem(STORAGE_KEYS.PLOTS);
+        const alreadySeeded = localStorage.getItem('mpsedc_demo_plots_seeded_v1') === '1';
         if (raw === null) {
-          localStorage.setItem('mpsedc_zero_clean_v1', '1');
-          return [];
+          const seeded = getDefaultSeededPlots();
+          localStorage.setItem(STORAGE_KEYS.PLOTS, JSON.stringify(seeded));
+          localStorage.setItem('mpsedc_demo_plots_seeded_v1', '1');
+          return seeded;
         }
         const parsed = JSON.parse(raw);
         const cleaned = Array.isArray(parsed) ? parsed.map(sanitizePlotRecord).filter(Boolean) : [];
+        if (cleaned.length === 0 && !alreadySeeded) {
+          const seeded = getDefaultSeededPlots();
+          localStorage.setItem(STORAGE_KEYS.PLOTS, JSON.stringify(seeded));
+          localStorage.setItem('mpsedc_demo_plots_seeded_v1', '1');
+          return seeded;
+        }
         if (Array.isArray(parsed) && JSON.stringify(cleaned) !== raw) {
           localStorage.setItem(STORAGE_KEYS.PLOTS, JSON.stringify(cleaned));
         }
         return cleaned;
       } catch (e) {
-        return [];
+        return getDefaultSeededPlots();
       }
     }
 
@@ -9122,7 +9282,7 @@
       try {
         localStorage.setItem(STORAGE_KEYS.PLOTS, JSON.stringify(oicPlotInventory || []));
       } catch (e) { }
-      if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.markDirty('plots');
+      if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.push({ collection: 'plots', updateHash: true });
     }
 
     // OIC Plot Inventory - Shared Persisted Data Array (Starts empty; populated when OIC configures/publishes plots)
@@ -11192,6 +11352,7 @@
     // Real-time Synchronization with Investor View (#view-land-allotment) - 9 ESSENTIAL COLUMNS
     function syncPlotsWithInvestorView() {
       const tbody = document.getElementById('land-allotment-tbody');
+      Object.keys(plotsDatabase).forEach(k => delete plotsDatabase[k]);
       if (!tbody) return;
 
       tbody.innerHTML = '';
@@ -11374,7 +11535,428 @@
     let pendingOicActionPayload = null;
 
     function getDefaultSeededApplications() {
-      return [];
+      const stdAttachments = (verifiedAll) => ([
+        { title: 'Entity Registration Certificate (RoC / Registrar of Firms)', fileName: 'roc_incorporation_cert.pdf', mandatory: true, verified: verifiedAll },
+        { title: 'Memorandum & Articles of Association (MoA & AoA)', fileName: 'moa_aoa_certified.pdf', mandatory: true, verified: verifiedAll },
+        { title: 'CA Certificate for Annual Turnover & Net Worth (with UDIN)', fileName: 'ca_turnover_networth_udin.pdf', mandatory: true, verified: verifiedAll },
+        { title: 'Board Resolution / Letter of Authorization', fileName: 'board_resolution_auth.pdf', mandatory: true, verified: verifiedAll },
+        { title: 'Detailed Project Report (DPR) & Means of Finance', fileName: 'dpr_project_outlay.pdf', mandatory: true, verified: verifiedAll },
+        { title: 'Form-2 Undertaking (Duly Signed)', fileName: 'form2_undertaking_signed.pdf', mandatory: true, verified: verifiedAll }
+      ]);
+
+      return [
+        {
+          appNo: 'APP-2026-EOI-101',
+          plotNo: 'ITP-IND-201',
+          plotKey: 'ITP-IND-201',
+          itPark: 'IT Park Sinhasa, Indore',
+          plotDisplay: 'ITP-IND-201 • IT Park Sinhasa, Indore',
+          plotSizeAcres: '2 Acres',
+          plotSizeSqFt: '87,120 Sq.Ft.',
+          purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre',
+          applicationType: 'EOI Allotment',
+          formType: 'Form 1',
+          policyName: 'MP IT, ITeS & ESDM Policy 2023',
+          projectType: 'IT Park Sinhasa, Indore (ITP-IND-201)',
+          submissionDate: '10/12/2026 10:45 IST',
+          createdDate: '10/12/2026',
+          appDate: '10/12/2026',
+          pendingSince: '10/12/2026 10:45:12 AM',
+          status: 'Submitted - Pending OIC IT Park Scrutiny',
+          applicationAt: 'OIC IT Park',
+          stage: 'initial_scrutiny',
+          bidCount: 'single',
+          orgName: 'Apex Precision Engineering Works Pvt Ltd',
+          entityConstitution: 'Private Limited Company (Companies Act, 2013)',
+          cin: 'U29299MP2021PTC012342',
+          incDate: '2021-04-14',
+          pan: 'AAECA4821K',
+          gstin: '23AAECA4821K1Z5',
+          regAddress: 'Plot 14, Sector C, Sanwer Road Industrial Area, Indore, 452015',
+          consortiumStatus: 'No (Single Entity)',
+          signatory: 'Satya Vishwakarma',
+          designation: 'Managing Director',
+          mobile: '9826045120',
+          email: 'satya.v@apexprecision.in',
+          businessDomain: 'ITeS & Embedded Systems Engineering',
+          currentEmployees: '145',
+          turnover3FY: '₹ 42,50,00,000',
+          pastInvestment: '₹ 8,40,00,000',
+          projTitle: 'Central India Embedded Design & Edge Testing Hub',
+          timeline: '18 Months (Phase-1 Operational)',
+          headcount: '280 Direct Technical Jobs',
+          totalCost: '₹ 18,50,00,000',
+          meansOfFinance: '₹ 18,50,00,000 (Promoter Equity ₹ 6,50,00,000 | Term Loan ₹ 12,00,00,000)',
+          landPremium: '₹ 1,49,79,757',
+          oldLandPremium: '14979757',
+          devCharges: '₹ 69,69,600',
+          maintCharges: '₹ 0',
+          leaseRent: '₹ 2,99,595',
+          totalLandAmount: '₹ 2,22,48,952',
+          appFee: '₹ 10,000',
+          advanceEmd: '₹ 37,44,939',
+          upfrontLiability: '₹ 37,54,939',
+          rebateSlabLabel: 'Slab 1 (0.50 Ac @ 75%) + Slab 2 (0.50 Ac @ 60%) + Slab 3 (1.00 Ac @ 50%)',
+          queryRemarks: '',
+          dscCertSerial: 'CCA-MPSEDC-DSC3-10184',
+          dscDigest: 'SHA256:9f41b2c8e7a041d3c812ab77',
+          directors: [
+            { name: 'Satya Vishwakarma', din: '08421590', designation: 'Managing Director' },
+            { name: 'Meenakshi Deshmukh', din: '08421594', designation: 'Whole-Time Director' }
+          ],
+          attachments: stdAttachments(false),
+          history: [
+            { actor: 'Apex Precision Engineering Works Pvt Ltd', timestamp: '10-12-2026 10:40 AM', status: 'Draft', remark: 'Application Form 1 saved as draft.' },
+            { actor: 'Apex Precision Engineering Works Pvt Ltd', timestamp: '10-12-2026 10:45 AM', status: 'Submitted to OIC IT Park', remark: 'Digitally signed via Class-3 DSC and submitted for EOI Allotment scrutiny.' }
+          ]
+        },
+        {
+          appNo: 'APP-2026-MEGA-201',
+          plotNo: 'ITP-BHP-108',
+          plotKey: 'ITP-BHP-108',
+          itPark: 'IT Park Badwai, Bhopal',
+          plotDisplay: 'ITP-BHP-108 • IT Park Badwai, Bhopal',
+          plotSizeAcres: '6 Acres',
+          plotSizeSqFt: '2,61,360 Sq.Ft.',
+          purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre, Developer (IT/ITeS/ESDM/ITIA)',
+          applicationType: 'Mega Project Allotment',
+          formType: 'Form 1-A',
+          policyName: 'MP IT, ITeS & ESDM Policy 2023',
+          projectType: 'IT Park Badwai, Bhopal (ITP-BHP-108)',
+          submissionDate: '10/12/2026 09:30 IST',
+          createdDate: '10/12/2026',
+          appDate: '10/12/2026',
+          pendingSince: '10/12/2026 09:30:05 AM',
+          status: 'Submitted - Pending OIC IT Park Scrutiny',
+          applicationAt: 'OIC IT Park',
+          stage: 'initial_scrutiny',
+          bidCount: 'single',
+          orgName: 'Central India Cloud & Hyperscale Tech Pvt Ltd',
+          entityConstitution: 'Private Limited Company (Companies Act, 2013)',
+          cin: 'U72900MP2022PTC059812',
+          incDate: '2022-01-19',
+          pan: 'AACCC9104D',
+          gstin: '23AACCC9104D1Z8',
+          regAddress: 'Level 4, Arera Colony Commercial Enclave, Bhopal, 462016',
+          consortiumStatus: 'Yes (Lead Partner: Central India Cloud Infra Ltd)',
+          signatory: 'Raghavendra Joshi',
+          designation: 'Chief Executive Officer',
+          mobile: '9893120455',
+          email: 'raghav@cicloudtech.com',
+          businessDomain: 'Tier-III Hyperscale Data Centre & IT Park Developer',
+          currentEmployees: '420',
+          turnover3FY: '₹ 2,15,00,00,000',
+          pastInvestment: '₹ 64,00,00,000',
+          projTitle: 'Badwai Tier-III Edge Data Centre & IT Towers Campus',
+          devBua: '4,80,000 Sq.Ft.',
+          devInv: '₹ 1,42,00,00,000',
+          timeline: '24 Months (Phase-1 15 MW Live)',
+          headcount: '1,250 Direct IT/Operations Roles',
+          totalCost: '₹ 1,42,00,00,000',
+          meansOfFinance: '₹ 1,42,00,00,000 (Promoter Equity ₹ 52,00,00,000 | Term Loan ₹ 90,00,00,000)',
+          landPremium: '₹ 1,99,19,030',
+          oldLandPremium: '19919030',
+          devCharges: '₹ 1,30,68,000',
+          maintCharges: '₹ 0',
+          leaseRent: '₹ 3,98,381',
+          totalLandAmount: '₹ 3,33,85,411',
+          appFee: '₹ 50,000',
+          advanceEmd: '₹ 49,79,758',
+          upfrontLiability: '₹ 50,29,758',
+          rebateSlabLabel: 'All 4 Progressive Slabs Applied (6 Acres)',
+          queryRemarks: '',
+          dscCertSerial: 'CCA-MPSEDC-DSC3-20419',
+          dscDigest: 'SHA256:4d19ce87a104bb92e021df31',
+          directors: [
+            { name: 'Raghavendra Joshi', din: '07651208', designation: 'CEO & Director' },
+            { name: 'Siddharth Chaturvedi', din: '07651245', designation: 'Director (Infra)' }
+          ],
+          attachments: stdAttachments(false),
+          history: [
+            { actor: 'Central India Cloud & Hyperscale Tech Pvt Ltd', timestamp: '10-12-2026 09:20 AM', status: 'Draft', remark: 'Mega Project Form 1-A draft created.' },
+            { actor: 'Central India Cloud & Hyperscale Tech Pvt Ltd', timestamp: '10-12-2026 09:30 AM', status: 'Submitted to OIC IT Park', remark: 'Digitally signed via Class-3 DSC and submitted for Mega Project direct scrutiny.' }
+          ]
+        },
+        {
+          appNo: 'APP-2026-EOI-102',
+          plotNo: 'ITP-IND-201',
+          plotKey: 'ITP-IND-201',
+          itPark: 'IT Park Sinhasa, Indore',
+          plotDisplay: 'ITP-IND-201 • IT Park Sinhasa, Indore',
+          plotSizeAcres: '2 Acres',
+          plotSizeSqFt: '87,120 Sq.Ft.',
+          purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre',
+          applicationType: 'EOI Allotment',
+          formType: 'Form 1',
+          policyName: 'MP IT, ITeS & ESDM Policy 2023',
+          projectType: 'IT Park Sinhasa, Indore (ITP-IND-201)',
+          submissionDate: '08/12/2026 15:20 IST',
+          createdDate: '08/12/2026',
+          appDate: '08/12/2026',
+          pendingSince: '09/12/2026 11:30:00 AM',
+          status: 'Pending with Subsidy Admin',
+          applicationAt: 'SUBSIDY_ADMIN',
+          stage: 'subsidy_scrutiny',
+          oicVerifiedAt: '09/12/2026 11:30 AM',
+          bidCount: 'multiple',
+          orgName: 'Narmada AI & FinTech Systems Pvt Ltd',
+          entityConstitution: 'Private Limited Company (Companies Act, 2013)',
+          cin: 'U72200MP2023PTC064118',
+          incDate: '2023-02-10',
+          pan: 'AABCN6712R',
+          gstin: '23AABCN6712R1Z2',
+          regAddress: '302, Sapphire Business Bay, Vijay Nagar, Indore, 452010',
+          consortiumStatus: 'No (Single Entity)',
+          signatory: 'Ananya Tiwari',
+          designation: 'Director & Co-Founder',
+          mobile: '9755011290',
+          email: 'ananya@narmadaai.io',
+          businessDomain: 'Enterprise AI & Digital Payments Engineering',
+          currentEmployees: '190',
+          turnover3FY: '₹ 56,80,00,000',
+          pastInvestment: '₹ 11,20,00,000',
+          projTitle: 'Indore Generative AI & FinTech Delivery Centre',
+          timeline: '15 Months',
+          headcount: '420 Software Engineers',
+          totalCost: '₹ 24,00,00,000',
+          meansOfFinance: '₹ 24,00,00,000 (Promoter Equity ₹ 10,00,00,000 | Term Loan ₹ 14,00,00,000)',
+          landPremium: '₹ 1,49,79,757',
+          oldLandPremium: '14979757',
+          devCharges: '₹ 69,69,600',
+          maintCharges: '₹ 0',
+          leaseRent: '₹ 2,99,595',
+          totalLandAmount: '₹ 2,22,48,952',
+          appFee: '₹ 10,000',
+          advanceEmd: '₹ 37,44,939',
+          upfrontLiability: '₹ 37,54,939',
+          rebateSlabLabel: 'Slab 1 (0.50 Ac @ 75%) + Slab 2 (0.50 Ac @ 60%) + Slab 3 (1.00 Ac @ 50%)',
+          queryRemarks: '',
+          dscCertSerial: 'CCA-MPSEDC-DSC3-33902',
+          dscDigest: 'SHA256:88ac12f0e93a77d4110b94a2',
+          directors: [
+            { name: 'Ananya Tiwari', din: '09114501', designation: 'Director' },
+            { name: 'Karanveer Malhotra', din: '09114522', designation: 'Director' }
+          ],
+          attachments: stdAttachments(true),
+          history: [
+            { actor: 'Narmada AI & FinTech Systems Pvt Ltd', timestamp: '08-12-2026 03:20 PM', status: 'Submitted to OIC IT Park', remark: 'EOI Form 1 submitted with Class-3 DSC.' },
+            { actor: 'OIC IT Park (Oicitpark)', timestamp: '09-12-2026 11:30 AM', status: 'Verified By OIC IT Park - Forwarded to Subsidy Admin', remark: 'Land parcel availability & mandatory KYC checklist verified. Forwarded for policy & rebate slab scrutiny.' }
+          ]
+        },
+        {
+          appNo: 'APP-2026-EOI-103',
+          plotNo: 'ITP-IND-201',
+          plotKey: 'ITP-IND-201',
+          itPark: 'IT Park Sinhasa, Indore',
+          plotDisplay: 'ITP-IND-201 • IT Park Sinhasa, Indore',
+          plotSizeAcres: '2 Acres',
+          plotSizeSqFt: '87,120 Sq.Ft.',
+          purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre',
+          applicationType: 'EOI Allotment',
+          formType: 'Form 1',
+          policyName: 'MP IT, ITeS & ESDM Policy 2023',
+          projectType: 'IT Park Sinhasa, Indore (ITP-IND-201)',
+          submissionDate: '06/12/2026 11:10 IST',
+          createdDate: '06/12/2026',
+          appDate: '06/12/2026',
+          pendingSince: '09/12/2026 04:45:00 PM',
+          status: 'Forwarded to Finance Admin',
+          applicationAt: 'FINANCE_ADMIN',
+          stage: 'finance_scrutiny',
+          oicVerifiedAt: '08/12/2026 02:15 PM',
+          subsidyVerifiedAt: '09/12/2026 04:45 PM',
+          rebateVerificationNotes: '4-Slab progressive rebate verified cleanly (0.50 Ac @ 75%, 0.50 Ac @ 60%, 1.00 Ac @ 50%) under MP IT Policy 2023.',
+          bidCount: 'single',
+          orgName: 'Vindhya Semiconductor & ESDM Pvt Ltd',
+          entityConstitution: 'Private Limited Company (Companies Act, 2013)',
+          cin: 'U31909MP2020PTC051904',
+          incDate: '2020-08-21',
+          pan: 'AADCV3980H',
+          gstin: '23AADCV3980H1Z9',
+          regAddress: 'Plot 88, Electronics Complex, Pardesipura, Indore, 452003',
+          consortiumStatus: 'No (Single Entity)',
+          signatory: 'Prashant Kulkarni',
+          designation: 'Managing Director',
+          mobile: '9425077188',
+          email: 'pkulkarni@vindhyaesdm.in',
+          businessDomain: 'Semiconductor Packaging & ESDM Assembly',
+          currentEmployees: '260',
+          turnover3FY: '₹ 88,40,00,000',
+          pastInvestment: '₹ 21,50,00,000',
+          projTitle: 'MP PCB Fabrication & Smart Sensor Testing Unit',
+          timeline: '18 Months',
+          headcount: '510 Manufacturing & Engineering Staff',
+          totalCost: '₹ 35,60,00,000',
+          meansOfFinance: '₹ 35,60,00,000 (Promoter Equity ₹ 14,60,00,000 | Term Loan ₹ 21,00,00,000)',
+          landPremium: '₹ 1,49,79,757',
+          oldLandPremium: '14979757',
+          devCharges: '₹ 69,69,600',
+          maintCharges: '₹ 0',
+          leaseRent: '₹ 2,99,595',
+          totalLandAmount: '₹ 2,22,48,952',
+          appFee: '₹ 10,000',
+          advanceEmd: '₹ 37,44,939',
+          upfrontLiability: '₹ 37,54,939',
+          rebateSlabLabel: 'Slab 1 (0.50 Ac @ 75%) + Slab 2 (0.50 Ac @ 60%) + Slab 3 (1.00 Ac @ 50%)',
+          queryRemarks: '',
+          dscCertSerial: 'CCA-MPSEDC-DSC3-44210',
+          dscDigest: 'SHA256:6b21d9e03f1c881a4421bc90',
+          directors: [
+            { name: 'Prashant Kulkarni', din: '06541201', designation: 'Managing Director' },
+            { name: 'Neha Patwardhan', din: '06541299', designation: 'Technical Director' }
+          ],
+          attachments: stdAttachments(true),
+          history: [
+            { actor: 'Vindhya Semiconductor & ESDM Pvt Ltd', timestamp: '06-12-2026 11:10 AM', status: 'Submitted to OIC IT Park', remark: 'Application submitted with 25% advance EMD & ₹10,000 fee receipt.' },
+            { actor: 'OIC IT Park (Oicitpark)', timestamp: '08-12-2026 02:15 PM', status: 'Verified By OIC IT Park - Forwarded to Subsidy Admin', remark: 'Plot parameters and technical project scope verified.' },
+            { actor: 'Subsidy Admin (SUBSIDY_ADMIN)', timestamp: '09-12-2026 04:45 PM', status: 'Forwarded to Finance Admin', remark: 'Progressive rebate calculation & policy eligibility verified. Routed for 25% EMD & Means of Finance audit.' }
+          ]
+        },
+        {
+          appNo: 'APP-2026-EOI-104',
+          plotNo: 'ITP-IND-201',
+          plotKey: 'ITP-IND-201',
+          itPark: 'IT Park Sinhasa, Indore',
+          plotDisplay: 'ITP-IND-201 • IT Park Sinhasa, Indore',
+          plotSizeAcres: '2 Acres',
+          plotSizeSqFt: '87,120 Sq.Ft.',
+          purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre',
+          applicationType: 'EOI Allotment',
+          formType: 'Form 1',
+          policyName: 'MP IT, ITeS & ESDM Policy 2023',
+          projectType: 'IT Park Sinhasa, Indore (ITP-IND-201)',
+          submissionDate: '04/12/2026 12:05 IST',
+          createdDate: '04/12/2026',
+          appDate: '04/12/2026',
+          pendingSince: '10/12/2026 09:15:00 AM',
+          status: 'Forwarded to Executive Director (ED)',
+          applicationAt: 'ED',
+          stage: 'ed_scrutiny',
+          oicVerifiedAt: '05/12/2026 01:20 PM',
+          subsidyVerifiedAt: '07/12/2026 03:40 PM',
+          financeVerifiedAt: '10/12/2026 09:15 AM',
+          rebateVerificationNotes: 'Policy eligibility & 4-slab tariff math verified. 25% Advance EMD ₹ 37,44,939 reconciled in treasury.',
+          bidCount: 'single',
+          orgName: 'Malwa Cyber Defense & Edge Computing Ltd',
+          entityConstitution: 'Public Limited Company (Companies Act, 2013)',
+          cin: 'U72900MP2019PLC048772',
+          incDate: '2019-11-05',
+          pan: 'AACCM7120F',
+          gstin: '23AACCM7120F1Z1',
+          regAddress: 'Cyber Tower Wing B, Super Corridor, Indore, 453112',
+          consortiumStatus: 'No (Single Entity)',
+          signatory: 'Vikramaditya Saxena',
+          designation: 'Executive Vice President',
+          mobile: '9827012340',
+          email: 'vsaxena@malwacyber.com',
+          businessDomain: 'Managed SOC, Cybersecurity & Sovereign Cloud',
+          currentEmployees: '340',
+          turnover3FY: '₹ 1,34,00,00,000',
+          pastInvestment: '₹ 29,00,00,000',
+          projTitle: 'Sovereign Security Operations Centre (SOC) & Edge Node',
+          timeline: '12 Months',
+          headcount: '650 Cybersecurity Analysts',
+          totalCost: '₹ 48,00,00,000',
+          meansOfFinance: '₹ 48,00,00,000 (Internal Accruals ₹ 28,00,00,000 | Term Loan ₹ 20,00,00,000)',
+          landPremium: '₹ 1,49,79,757',
+          oldLandPremium: '14979757',
+          devCharges: '₹ 69,69,600',
+          maintCharges: '₹ 0',
+          leaseRent: '₹ 2,99,595',
+          totalLandAmount: '₹ 2,22,48,952',
+          appFee: '₹ 10,000',
+          advanceEmd: '₹ 37,44,939',
+          upfrontLiability: '₹ 37,54,939',
+          rebateSlabLabel: 'Slab 1 (0.50 Ac @ 75%) + Slab 2 (0.50 Ac @ 60%) + Slab 3 (1.00 Ac @ 50%)',
+          queryRemarks: '',
+          dscCertSerial: 'CCA-MPSEDC-DSC3-55812',
+          dscDigest: 'SHA256:2a91fe447c8091ba19e04312',
+          directors: [
+            { name: 'Vikramaditya Saxena', din: '05110921', designation: 'Executive Director' },
+            { name: 'Devika Holkar', din: '05110944', designation: 'Director (Finance)' }
+          ],
+          attachments: stdAttachments(true),
+          history: [
+            { actor: 'Malwa Cyber Defense & Edge Computing Ltd', timestamp: '04-12-2026 12:05 PM', status: 'Submitted to OIC IT Park', remark: 'Submitted with audited balance sheets & DPR.' },
+            { actor: 'OIC IT Park (Oicitpark)', timestamp: '05-12-2026 01:20 PM', status: 'Verified By OIC IT Park - Forwarded to Subsidy Admin', remark: 'All technical attachments verified.' },
+            { actor: 'Subsidy Admin (SUBSIDY_ADMIN)', timestamp: '07-12-2026 03:40 PM', status: 'Forwarded to Finance Admin', remark: 'Rebate slabs verified against MP IT Policy 2023.' },
+            { actor: 'Finance Admin (FINANCE_ADMIN)', timestamp: '10-12-2026 09:15 AM', status: 'Forwarded to Executive Director (ED)', remark: '₹ 10,000 fee & 25% Advance EMD (₹ 37,44,939) reconciled. Means of finance satisfactory.' }
+          ]
+        },
+        {
+          appNo: 'APP-2026-EOI-105',
+          plotNo: 'ITP-IND-201',
+          plotKey: 'ITP-IND-201',
+          itPark: 'IT Park Sinhasa, Indore',
+          plotDisplay: 'ITP-IND-201 • IT Park Sinhasa, Indore',
+          plotSizeAcres: '2 Acres',
+          plotSizeSqFt: '87,120 Sq.Ft.',
+          purpose: 'IT/ITeS/ESDM/Data Centre/Edge Data Centre',
+          applicationType: 'EOI Allotment',
+          formType: 'Form 1',
+          policyName: 'MP IT, ITeS & ESDM Policy 2023',
+          projectType: 'IT Park Sinhasa, Indore (ITP-IND-201)',
+          submissionDate: '02/12/2026 16:40 IST',
+          createdDate: '02/12/2026',
+          appDate: '02/12/2026',
+          pendingSince: '10/12/2026 10:10:00 AM',
+          status: 'Pending with Managing Director (MD)',
+          applicationAt: 'MD',
+          stage: 'md_scrutiny',
+          oicVerifiedAt: '03/12/2026 11:00 AM',
+          subsidyVerifiedAt: '05/12/2026 02:30 PM',
+          financeVerifiedAt: '07/12/2026 05:15 PM',
+          edRecommendedAt: '10/12/2026 10:10 AM',
+          rebateVerificationNotes: 'All Stage-1 & Stage-2 policy, rebate, and EMD checks completed. Recommended for final MD sanction.',
+          bidCount: 'single',
+          orgName: 'Bhopal Robotics & Quantum Labs Pvt Ltd',
+          entityConstitution: 'Private Limited Company (Companies Act, 2013)',
+          cin: 'U73100MP2021PTC056330',
+          incDate: '2021-09-12',
+          pan: 'AAECB8193L',
+          gstin: '23AAECB8193L1Z4',
+          regAddress: 'Plot 19, Govindpura Industrial IT Zone, Bhopal, 462023',
+          consortiumStatus: 'No (Single Entity)',
+          signatory: 'Arjun Rajpoot',
+          designation: 'Founder & Managing Director',
+          mobile: '9926401122',
+          email: 'arjun@mpquantum.in',
+          businessDomain: 'Industrial Automation, Robotics & AI R&D',
+          currentEmployees: '165',
+          turnover3FY: '₹ 61,20,00,000',
+          pastInvestment: '₹ 15,80,00,000',
+          projTitle: 'MP Autonomous Robotics & Embedded AI R&D Park',
+          timeline: '16 Months',
+          headcount: '380 Robotics & Firmware Engineers',
+          totalCost: '₹ 29,50,00,000',
+          meansOfFinance: '₹ 29,50,00,000 (Promoter Equity ₹ 15,50,00,000 | Term Loan ₹ 14,00,00,000)',
+          landPremium: '₹ 1,49,79,757',
+          oldLandPremium: '14979757',
+          devCharges: '₹ 69,69,600',
+          maintCharges: '₹ 0',
+          leaseRent: '₹ 2,99,595',
+          totalLandAmount: '₹ 2,22,48,952',
+          appFee: '₹ 10,000',
+          advanceEmd: '₹ 37,44,939',
+          upfrontLiability: '₹ 37,54,939',
+          rebateSlabLabel: 'Slab 1 (0.50 Ac @ 75%) + Slab 2 (0.50 Ac @ 60%) + Slab 3 (1.00 Ac @ 50%)',
+          queryRemarks: '',
+          dscCertSerial: 'CCA-MPSEDC-DSC3-66109',
+          dscDigest: 'SHA256:7c30ba19ef5108c4a210d781',
+          directors: [
+            { name: 'Arjun Rajpoot', din: '08901231', designation: 'Managing Director' },
+            { name: 'Shruti Dubey', din: '08901256', designation: 'Director (R&D)' }
+          ],
+          attachments: stdAttachments(true),
+          history: [
+            { actor: 'Bhopal Robotics & Quantum Labs Pvt Ltd', timestamp: '02-12-2026 04:40 PM', status: 'Submitted to OIC IT Park', remark: 'EOI Form 1 submitted via Class-3 DSC.' },
+            { actor: 'OIC IT Park (Oicitpark)', timestamp: '03-12-2026 11:00 AM', status: 'Verified By OIC IT Park - Forwarded to Subsidy Admin', remark: 'Plot & document scrutiny passed.' },
+            { actor: 'Subsidy Admin (SUBSIDY_ADMIN)', timestamp: '05-12-2026 02:30 PM', status: 'Forwarded to Finance Admin', remark: 'Progressive rebate calculation confirmed.' },
+            { actor: 'Finance Admin (FINANCE_ADMIN)', timestamp: '07-12-2026 05:15 PM', status: 'Forwarded to Executive Director (ED)', remark: '25% Advance EMD verified against bank challan.' },
+            { actor: 'Executive Director (ED)', timestamp: '10-12-2026 10:10 AM', status: 'Forwarded to Managing Director (MD)', remark: 'Recommended for final EOI allotment sanction by MD.' }
+          ]
+        }
+      ];
     }
 
     function sanitizeApplicationRecord(app) {
@@ -11405,18 +11987,27 @@
       try {
         clearLegacySeededStorageIfNeeded();
         const raw = localStorage.getItem(STORAGE_KEYS.APPS);
+        const alreadySeeded = localStorage.getItem('mpsedc_demo_apps_seeded_v1') === '1';
         if (raw === null) {
-          localStorage.setItem('mpsedc_zero_clean_v1', '1');
-          return [];
+          const seeded = getDefaultSeededApplications();
+          localStorage.setItem(STORAGE_KEYS.APPS, JSON.stringify(seeded));
+          localStorage.setItem('mpsedc_demo_apps_seeded_v1', '1');
+          return seeded;
         }
         const parsed = JSON.parse(raw);
         const cleaned = Array.isArray(parsed) ? parsed.map(sanitizeApplicationRecord).filter(Boolean) : [];
+        if (cleaned.length === 0 && !alreadySeeded) {
+          const seeded = getDefaultSeededApplications();
+          localStorage.setItem(STORAGE_KEYS.APPS, JSON.stringify(seeded));
+          localStorage.setItem('mpsedc_demo_apps_seeded_v1', '1');
+          return seeded;
+        }
         if (Array.isArray(parsed) && JSON.stringify(cleaned) !== raw) {
           localStorage.setItem(STORAGE_KEYS.APPS, JSON.stringify(cleaned));
         }
         return cleaned;
       } catch (e) {
-        return [];
+        return getDefaultSeededApplications();
       }
     }
 
@@ -11431,7 +12022,7 @@
       try {
         localStorage.setItem(STORAGE_KEYS.APPS, JSON.stringify(window.oicLandApplications || []));
       } catch (e) { }
-      if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.push({ collection: 'applications' });
+      if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.push({ collection: 'applications', updateHash: true });
     }
 
     function resetDemoState() {
@@ -11816,7 +12407,7 @@
     }
 
     function resetAllPortalStorage(skipConfirm = false) {
-      if (!skipConfirm && !confirm('Reset all saved OIC plots, Investor drafts, and submitted Land Allotment applications to 0?')) return;
+      if (!skipConfirm && !confirm('Reset portal data back to the default static demonstration dataset (3 plots & 6 applications)?')) return;
       try {
         Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
         localStorage.removeItem('mpsedc_eoi_draft');
@@ -11825,10 +12416,19 @@
         sessionStorage.removeItem('mpsedc_eoi_draft');
       } catch (e) { }
       if (typeof clearApplicantQueryRectificationMode === 'function') clearApplicantQueryRectificationMode(true);
-      oicPlotInventory = [];
+      oicPlotInventory = getDefaultSeededPlots();
       window.plotMasterDB = oicPlotInventory;
-      window.oicLandApplications = [];
+      window.oicLandApplications = getDefaultSeededApplications();
       window.submittedApplicationsMap = {};
+      (window.oicLandApplications || []).forEach(app => {
+        if (app && app.appNo) window.submittedApplicationsMap[app.appNo] = app;
+      });
+      try {
+        localStorage.setItem(STORAGE_KEYS.PLOTS, JSON.stringify(oicPlotInventory));
+        localStorage.setItem(STORAGE_KEYS.APPS, JSON.stringify(window.oicLandApplications));
+        localStorage.setItem('mpsedc_demo_plots_seeded_v1', '1');
+        localStorage.setItem('mpsedc_demo_apps_seeded_v1', '1');
+      } catch (e) { }
       eoiDraftMemory = {};
       window.currentLoaAppNo = null;
       window.currentLoaItPark = '';
@@ -11849,8 +12449,8 @@
       if (typeof renderInvestorDashboard === 'function') renderInvestorDashboard();
       if (typeof renderSubsidyDashboard === 'function') renderSubsidyDashboard();
       if (typeof renderAuthorityWorkbench === 'function' && window.currentOfficerRole) renderAuthorityWorkbench(window.currentOfficerRole);
-      if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.push({ immediate: true, collection: 'reset' });
-      if (typeof showGlobalToast === 'function') showGlobalToast('All portal data cleared. All dashboard counters reset to 0.', 'info');
+      if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.push({ immediate: true, collection: 'reset', updateHash: true });
+      if (typeof showGlobalToast === 'function') showGlobalToast('Portal restored to default demonstration dataset (3 plots & 6 applications).', 'info');
     }
   </script>
   <script>
@@ -16404,21 +17004,21 @@
         safeBoot('setupTextareaCharCounters', () => setupTextareaCharCounters());
       };
 
-      // 1. Apply any #state=... snapshot synchronously, then render immediate cache for zero-flash UX
+      // 1. Apply any #state=... snapshot synchronously, and await initial remote pull BEFORE first render
       safeBoot('SharedPortalStore.decodeHashSnapshot', () => {
         if (typeof SharedPortalStore !== 'undefined') SharedPortalStore.decodeHashSnapshot();
       });
-      runInitialRenders();
 
-      // 2. If a remote cloud store is configured, await initial remote pull BEFORE restoring saved views
       if (typeof SharedPortalStore !== 'undefined') {
         try {
-          await SharedPortalStore.init({ forceInitialPull: true });
-          runInitialRenders();
+          const timeoutPromise = new Promise(resolve => setTimeout(resolve, 4500));
+          await Promise.race([SharedPortalStore.init({ forceInitialPull: true }), timeoutPromise]);
         } catch (err) {
           console.warn('[Portal Boot] SharedPortalStore.init warning:', err);
         }
       }
+
+      runInitialRenders();
 
       try {
         const savedView = localStorage.getItem(STORAGE_KEYS.VIEW);
@@ -17200,9 +17800,11 @@
           class="text-white/80 hover:text-white text-xl font-bold px-1.5 cursor-pointer bg-transparent border-0">&times;</button>
       </div>
       <div class="p-5 space-y-3.5 text-xs text-slate-700">
-        <div id="sync-cfg-status-banner" class="p-3 rounded-lg bg-slate-50 border border-slate-200 font-medium text-slate-700"></div>
+        <div id="sync-cfg-status-banner"
+          class="p-3 rounded-lg bg-slate-50 border border-slate-200 font-medium text-slate-700"></div>
         <div>
-          <label for="sync-cfg-url" class="block font-bold text-slate-700 mb-1">Firebase Realtime Database / REST Endpoint URL</label>
+          <label for="sync-cfg-url" class="block font-bold text-slate-700 mb-1">Firebase Realtime Database / REST
+            Endpoint URL</label>
           <input type="text" id="sync-cfg-url" placeholder="https://your-project-default-rtdb.firebaseio.com"
             class="w-full border border-slate-300 rounded px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#4267b2]">
         </div>
@@ -17234,8 +17836,7 @@
               class="px-3 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-100 cursor-pointer">
               &#8635; Sync Now
             </button>
-            <button type="button" onclick="saveAndConnectSharedSync()"
-              style="background:#4267b2;color:#ffffff;"
+            <button type="button" onclick="saveAndConnectSharedSync()" style="background:#4267b2;color:#ffffff;"
               class="px-4 py-2 text-xs font-bold rounded-md hover:opacity-95 shadow-sm cursor-pointer border-0">
               Save &amp; Connect
             </button>
